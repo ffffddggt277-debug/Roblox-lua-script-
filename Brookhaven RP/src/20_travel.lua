@@ -1,0 +1,10 @@
+section("Travel")
+button("Save position", function() local _, _, root = characterParts(); if root then savedPosition = root.CFrame; notify("Position saved for this session") else notify("Character is not ready") end end)
+button("Return to saved position", function() if savedPosition then teleport(savedPosition) else notify("Save a position first") end end)
+local coordinates = inputBox("Coordinates: X, Y, Z")
+button("Teleport to coordinates", function()
+    local x, y, z = coordinates.Text:match("^%s*([^,]+)%s*,%s*([^,]+)%s*,%s*([^,]+)%s*$")
+    x, y, z = tonumber(x), tonumber(y), tonumber(z)
+    if not x or not y or not z or x ~= x or y ~= y or z ~= z or math.abs(x) > 100000 or math.abs(y) > 100000 or math.abs(z) > 100000 then notify("Use X, Y, Z (each between -100000 and 100000)"); return end
+    teleport(CFrame.new(x, y, z))
+end)

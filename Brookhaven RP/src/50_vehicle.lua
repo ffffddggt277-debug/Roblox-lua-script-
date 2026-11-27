@@ -1,0 +1,7 @@
+section("Vehicle")
+local vehicleBox = inputBox("Vehicle MaxSpeed (1-300)", "80")
+button("Set vehicle speed", function() if setNumber(vehicleBox, "vehicle", 1, 300) then setters.vehicle(true) end end)
+toggle("Vehicle MaxSpeed", "vehicle", function(enabled) if not enabled then restoreVehicles() end end)
+local nitroBox = inputBox("Nitro speed cap (1-300)", "150")
+button("Set nitro speed cap", function() setNumber(nitroBox, "nitro", 1, 300) end)
+toggle("Nitro while accelerating", "nitro")
