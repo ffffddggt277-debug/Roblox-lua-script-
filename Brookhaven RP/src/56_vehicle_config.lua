@@ -1,6 +1,5 @@
 -- Optional support for vehicles that expose a numeric Configuration.MaxSpeed.
 -- The property is changed on the client; the game may ignore or overwrite it.
-section("Vehicle configuration")
 
 do
     local currentValue

@@ -1,4 +1,3 @@
-section("Brookhaven car")
 
 do
     local speedBox = inputBox("Brookhaven speed (1-300)", "80")

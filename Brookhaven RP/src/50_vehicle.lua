@@ -1,4 +1,4 @@
-section("Vehicle")
+section("Brookhaven car")
 local vehicleBox = inputBox("Vehicle MaxSpeed (1-300)", "80")
 button("Set vehicle speed", function() if setNumber(vehicleBox, "vehicle", 1, 300) then setters.vehicle(true) end end)
 toggle("Vehicle MaxSpeed", "vehicle", function(enabled) if not enabled then restoreVehicles() end end)

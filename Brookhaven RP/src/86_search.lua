@@ -34,6 +34,7 @@ do
         for _, entry in ipairs(actionIndex) do
             if entry.section ~= "Search" then
                 local text = normalize(entry.label .. " " .. entry.section .. " " .. localize(entry.label) .. " " .. localize(entry.section))
+                if entry.section == "Brookhaven car" then text = text .. " транспорт машина автомобиль vehicle" end
                 if text:find(term, 1, true) then
                     matched = matched + 1
                     if displayed < 40 then

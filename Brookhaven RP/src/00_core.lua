@@ -265,7 +265,7 @@ local categoryFor = {
     ["Movement"] = "Motion", ["Movement +"] = "Motion",
     ["Travel"] = "Navigation", ["Waypoints"] = "Navigation", ["Places"] = "Navigation",
     ["Brookhaven places"] = "Navigation", ["Quick movement"] = "Navigation",
-    ["Players"] = "People", ["Player tools"] = "People",
+    ["Players"] = "People", ["Player tools"] = "People", ["Troll"] = "Pranks",
     ["Houses"] = "Property", ["House tools"] = "Property", ["House actions"] = "Property",
     ["Vehicle"] = "Cars", ["Vehicle tools"] = "Cars", ["Vehicle configuration"] = "Cars", ["Brookhaven car"] = "Cars",
     ["Avatar and tools"] = "Character", ["Avatar visibility"] = "Character", ["Tools and music"] = "Character",
@@ -273,7 +273,7 @@ local categoryFor = {
     ["Command console (local)"] = "System", ["Settings"] = "System", ["Search"] = "System",
     ["Profiles"] = "System", ["Activity log"] = "System", ["Server info"] = "System", ["Rejoin"] = "System",
 }
-local categoryOrder = {Property = 1, Cars = 2, Motion = 3, Navigation = 4, People = 5, Character = 6, Scene = 7, System = 8}
+local categoryOrder = {Property = 1, Cars = 2, Pranks = 3, Motion = 4, Navigation = 5, People = 6, Character = 7, Scene = 8, System = 9}
 local function showPage(page, category)
     if activeGroup ~= category then
         if activeGroup then groups[activeGroup].scrollPosition = tabs.CanvasPosition end

@@ -1,4 +1,3 @@
-section("Vehicle tools")
 
 do
     local boost = inputBox("Impulse strength (1-200)", "50")
@@ -53,6 +52,48 @@ do
         if seat then
             notify(string.format("Speed: %.1f studs/s", seat.AssemblyLinearVelocity.Magnitude))
         end
+    end)
+
+    local savedCarPosition
+    local function vehicleModel(seat)
+        local ancestor = seat.Parent
+        local model
+        while ancestor and ancestor ~= Workspace do
+            if ancestor:IsA("Model") then model = ancestor end
+            ancestor = ancestor.Parent
+        end
+        return model
+    end
+
+    button("Save vehicle position", function()
+        local seat = extra.seat()
+        local model = seat and vehicleModel(seat)
+        if not model then notify("Vehicle model not found"); return end
+        savedCarPosition = model:GetPivot()
+        notify("Vehicle position saved for this session")
+    end)
+
+    button("Return vehicle to saved position", function()
+        local seat = extra.seat()
+        local model = seat and vehicleModel(seat)
+        if not model then notify("Vehicle model not found"); return end
+        if not savedCarPosition then notify("Save a vehicle position first"); return end
+        model:PivotTo(savedCarPosition)
+        notify("Vehicle teleport requested")
+    end)
+
+    button("Upright vehicle", function()
+        local seat = extra.seat()
+        local model = seat and vehicleModel(seat)
+        if not model then notify("Vehicle model not found"); return end
+        local pivot = model:GetPivot()
+        local direction = Vector3.new(pivot.LookVector.X, 0, pivot.LookVector.Z)
+        if direction.Magnitude < 0.01 then direction = Vector3.new(0, 0, -1) end
+        local position = pivot.Position + Vector3.new(0, 3, 0)
+        model:PivotTo(CFrame.lookAt(position, position + direction))
+        seat.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+        seat.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+        notify("Vehicle upright requested")
     end)
 
     button("Leave vehicle seat", function()

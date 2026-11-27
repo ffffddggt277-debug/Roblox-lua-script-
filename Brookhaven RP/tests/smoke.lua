@@ -32,9 +32,10 @@ frameMeta.__index = {
         return p.X,p.Y,p.Z,1,0,0,0,1,0,0,0,1
     end,
 }
+frameMeta.__index.LookVector=Vector3.new(0,0,-1)
 frameMeta.__add = function(frame, v) return CFrame.new(frame.Position.X+v.X,frame.Position.Y+v.Y,frame.Position.Z+v.Z) end
 frameMeta.__mul = function(a, b) return CFrame.new(a.Position.X+b.Position.X,a.Position.Y+b.Position.Y,a.Position.Z+b.Position.Z) end
-CFrame = {new = function(x,y,z) return setmetatable({Position=Vector3.new(x,y,z)},frameMeta) end}
+CFrame = {new = function(x,y,z) return setmetatable({Position=Vector3.new(x,y,z)},frameMeta) end, lookAt = function(position, target) return setmetatable({Position=position},frameMeta) end}
 Enum = setmetatable({}, {__index=function(t,k) local v=setmetatable({}, {__index=function(_,n) return n end}); rawset(t,k,v); return v end})
 local props = setmetatable({}, {__mode="k"})
 local methods = {}
@@ -106,7 +107,7 @@ local humanoid=child("Humanoid","Humanoid",character)
 humanoid.WalkSpeed=16; humanoid.JumpPower=50; humanoid.UseJumpPower=false; humanoid.PlatformStand=false; humanoid.MoveDirection=Vector3.new(0,0,0)
 humanoid.HipHeight=2; humanoid.MaxSlopeAngle=60; humanoid.AutoRotate=true; humanoid.CameraOffset=Vector3.new(0,0,0); humanoid.MaxHealth=100
 local root=child("Part","HumanoidRootPart",character)
-root.CFrame=CFrame.new(0,0,0); root.Position=Vector3.new(0,0,0); root.CanCollide=true; root.LocalTransparencyModifier=0; root.AssemblyLinearVelocity=Vector3.new(0,0,0)
+root.CFrame=CFrame.new(0,0,0); root.Position=Vector3.new(0,0,0); root.CanCollide=true; root.LocalTransparencyModifier=0; root.AssemblyLinearVelocity=Vector3.new(0,0,0); root.AssemblyAngularVelocity=Vector3.new(0,0,0)
 localPlayer.Character=character
 local other=child("Player","Alice"); other.DisplayName="Alice"; other.UserId=7; other.AccountAge=100
 local players={LocalPlayer=localPlayer, PlayerAdded=signal(), PlayerRemoving=signal(), GetPlayers=function() return {localPlayer,other} end}
@@ -160,9 +161,12 @@ named("Group_System").MouseButton1Click:Fire(); assert(named("Command console (l
 click("Настройки"); assert(named("SettingsPage").Visible)
 click("English language")
 named("Group_Property").MouseButton1Click:Fire(); assert(named("HousesPage").Visible)
-assert(findText("Houses").Visible and not findText("Vehicle").Visible)
+assert(findText("Houses").Visible and not findText("Brookhaven car").Visible)
 click("House tools"); assert(named("House toolsPage").Visible)
-named("Group_Cars").MouseButton1Click:Fire(); assert(named("VehiclePage").Visible)
+named("Group_Cars").MouseButton1Click:Fire(); assert(named("Brookhaven carPage").Visible)
+local carTabs=0
+for _, obj in ipairs(named("Sections"):GetChildren()) do if obj:IsA("TextButton") and obj.Visible then carTabs=carTabs+1 end end
+assert(carTabs==1)
 named("Group_Property").MouseButton1Click:Fire(); assert(named("House toolsPage").Visible)
 named("Group_Navigation").MouseButton1Click:Fire()
 named("Sections").CanvasPosition=Vector2.new(40,0)
@@ -170,11 +174,11 @@ click("Waypoints"); assert(named("Sections").CanvasPosition.X==40)
 named("Group_Cars").MouseButton1Click:Fire()
 named("Group_Navigation").MouseButton1Click:Fire(); assert(named("Sections").CanvasPosition.X==40 and named("WaypointsPage").Visible)
 named("Group_Motion").MouseButton1Click:Fire()
-assert(named("MovementPage").Visible and not named("VehiclePage").Visible)
-named("Group_Cars").MouseButton1Click:Fire(); assert(named("VehiclePage").Visible)
-click("Vehicle"); assert(named("VehiclePage").Visible and not named("MovementPage").Visible)
-click("–"); assert(not named("VehiclePage").Visible)
-click("+"); assert(named("VehiclePage").Visible)
+assert(named("MovementPage").Visible and not named("Brookhaven carPage").Visible)
+named("Group_Cars").MouseButton1Click:Fire(); assert(named("Brookhaven carPage").Visible)
+click("Brookhaven car"); assert(named("Brookhaven carPage").Visible and not named("MovementPage").Visible)
+click("–"); assert(not named("Brookhaven carPage").Visible)
+click("+"); assert(named("Brookhaven carPage").Visible)
 click("Movement"); assert(named("MovementPage").Visible)
 input.InputBegan:Fire({KeyCode="RightShift"}, false); assert(not named("MovementPage").Visible)
 input.InputBegan:Fire({KeyCode="RightShift"}, false); assert(named("MovementPage").Visible)
@@ -208,7 +212,9 @@ local seat=child("VehicleSeat","Seat"); seat.Position=Vector3.new(0,0,0); seat.M
 humanoid.SeatPart=seat
 click("Set vehicle speed"); tick(); assert(seat.MaxSpeed==80)
 click("Vehicle configuration speed: OFF"); assert(findText("Vehicle configuration speed: OFF"))
-local car=child("Model","Car",world); seat.Parent=car
+local car=child("Model","Car",world); seat.Parent=car; car.pivot=CFrame.new(3,0,5)
+click("Save vehicle position"); car.pivot=CFrame.new(55,0,0); click("Return vehicle to saved position"); assert(car.pivot.Position.X==3)
+click("Upright vehicle"); assert(car.pivot.Position.Y==3 and seat.AssemblyLinearVelocity.Magnitude==0 and seat.AssemblyAngularVelocity.Magnitude==0)
 local config=child("Configuration","Configuration",car)
 local configSpeed=child("NumberValue","MaxSpeed",config); configSpeed.Value=50
 click("Vehicle configuration speed: OFF"); tick(); assert(configSpeed.Value==80)
@@ -266,6 +272,25 @@ local boom=child("Tool","Boombox",backpack)
 click("Equip owned boombox"); assert(humanoid.equipped==boom)
 click("Save position"); click("Return to saved position"); assert(character.pivot==root.CFrame)
 box("help, speed 50, fly, tp name ...").Text="speed 90"; click("Run command"); tick(); assert(humanoid.WalkSpeed==90)
+named("Group_Pranks").MouseButton1Click:Fire(); assert(named("TrollPage").Visible)
+box("Troll target username").Text="missing"; click("Follow target: OFF"); assert(findText("Follow target: OFF")); humanoid.Sit=false; click("Sit beside target"); assert(humanoid.Sit==false)
+local trollChar=child("Model","TrollTarget"); local trollRoot=child("Part","HumanoidRootPart",trollChar)
+trollRoot.Position=Vector3.new(20,0,0); trollRoot.CFrame=CFrame.new(20,0,0); other.Character=trollChar
+box("Troll target username").Text="Alice"; click("Follow target: OFF"); for _=1,4 do tick() end
+assert(character.pivot.Position.X==20 and character.pivot.Position.Z==4)
+box("Orbit radius (3-15)").Text="2"; click("Orbit target: OFF"); assert(findText("Follow target: ON") and findText("Orbit target: OFF"))
+box("Orbit radius (3-15)").Text="6"; click("Orbit target: OFF"); assert(findText("Follow target: OFF") and findText("Orbit target: ON"))
+for _=1,4 do tick() end; assert(character.pivot.Position.X~=20)
+click("Stop troll movement and return"); assert(character.pivot==root.CFrame and findText("Orbit target: OFF"))
+click("Bump target (physics request)"); assert(root.AssemblyLinearVelocity.Z==-60 and root.AssemblyLinearVelocity.Y==5)
+click("Jump beside target"); assert(humanoid.state=="Jumping")
+click("Appear above target"); assert(character.pivot.Position.Y==6)
+click("Sit beside target"); assert(humanoid.Sit==true); humanoid.Sit=false
+click("Spin your character"); assert(root.AssemblyAngularVelocity.Y==12)
+click("Stop troll spin"); assert(root.AssemblyAngularVelocity.Magnitude==0)
+click("Follow target: OFF"); players.PlayerRemoving:Fire(other); assert(findText("Follow target: OFF"))
+click("Follow target: OFF"); click("Spin your character"); localPlayer.CharacterAdded:Fire(character)
+assert(findText("Follow target: OFF") and root.AssemblyAngularVelocity.Magnitude==0); tick()
 click("Player ESP: OFF"); other.Character=child("Model","OtherCharacter"); other.CharacterAdded:Fire(other.Character)
 local function highlightCount()
     local count=0
@@ -326,7 +351,8 @@ click("Resume local audio"); assert(named("BrookhavenHubLocalAudio").playing)
 box("Local gravity (0-500)").Text="50"; click("Set local gravity"); assert(world.Gravity==50)
 box("Effect brightness (-1 to 1)").Text="0.5"; click("Set effect brightness"); assert(lighting:FindFirstChild("BrookhavenHubColor"))
 click("Apply Brookhaven car speed and turbo"); assert(maxSpeed.Value==80 and carTurbo.Value=="50")
-click("Unload hub"); assert(maxSpeed.Value==40 and carTurbo.Value=="20"); assert(not playerGui:FindFirstChild("BrookhavenHub")); assert(humanoid.WalkSpeed==22 and humanoid.JumpPower==50 and humanoid.UseJumpPower==false and lighting.Brightness==1 and lighting.ClockTime==9 and world.Gravity==196.2 and not lighting:FindFirstChild("BrookhavenHubColor"))
+click("Spin your character"); assert(root.AssemblyAngularVelocity.Y==12)
+click("Unload hub"); assert(root.AssemblyAngularVelocity.Magnitude==0); assert(maxSpeed.Value==40 and carTurbo.Value=="20"); assert(not playerGui:FindFirstChild("BrookhavenHub")); assert(humanoid.WalkSpeed==22 and humanoid.JumpPower==50 and humanoid.UseJumpPower==false and lighting.Brightness==1 and lighting.ClockTime==9 and world.Gravity==196.2 and not lighting:FindFirstChild("BrookhavenHubColor"))
 tick(); assert(humanoid.WalkSpeed==22)
 chunk(); assert(playerGui:FindFirstChild("BrookhavenHub")); click("English language")
 click("Set walk speed"); tick(); assert(humanoid.WalkSpeed==32)

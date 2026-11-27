@@ -268,7 +268,7 @@ local categoryFor = {
     ["Movement"] = "Motion", ["Movement +"] = "Motion",
     ["Travel"] = "Navigation", ["Waypoints"] = "Navigation", ["Places"] = "Navigation",
     ["Brookhaven places"] = "Navigation", ["Quick movement"] = "Navigation",
-    ["Players"] = "People", ["Player tools"] = "People",
+    ["Players"] = "People", ["Player tools"] = "People", ["Troll"] = "Pranks",
     ["Houses"] = "Property", ["House tools"] = "Property", ["House actions"] = "Property",
     ["Vehicle"] = "Cars", ["Vehicle tools"] = "Cars", ["Vehicle configuration"] = "Cars", ["Brookhaven car"] = "Cars",
     ["Avatar and tools"] = "Character", ["Avatar visibility"] = "Character", ["Tools and music"] = "Character",
@@ -276,7 +276,7 @@ local categoryFor = {
     ["Command console (local)"] = "System", ["Settings"] = "System", ["Search"] = "System",
     ["Profiles"] = "System", ["Activity log"] = "System", ["Server info"] = "System", ["Rejoin"] = "System",
 }
-local categoryOrder = {Property = 1, Cars = 2, Motion = 3, Navigation = 4, People = 5, Character = 6, Scene = 7, System = 8}
+local categoryOrder = {Property = 1, Cars = 2, Pranks = 3, Motion = 4, Navigation = 5, People = 6, Character = 7, Scene = 8, System = 9}
 local function showPage(page, category)
     if activeGroup ~= category then
         if activeGroup then groups[activeGroup].scrollPosition = tabs.CanvasPosition end
@@ -515,6 +515,27 @@ translations = {
     ["Motion"] = "Движение",
     ["Navigation"] = "Маршруты",
     ["People"] = "Игроки",
+    ["Pranks"] = "Тролл",
+    ["Troll"] = "Тролл",
+    ["Troll target username"] = "Имя игрока для троллинга",
+    ["Orbit radius (3-15)"] = "Радиус вращения (3-15)",
+    ["Follow target"] = "Следовать за игроком",
+    ["Orbit target"] = "Кружить вокруг игрока",
+    ["Appear behind target"] = "Появиться за игроком",
+    ["Appear in front of target"] = "Появиться перед игроком",
+    ["Appear left of target"] = "Появиться слева от игрока",
+    ["Appear right of target"] = "Появиться справа от игрока",
+    ["Jump beside target"] = "Прыгнуть рядом с игроком",
+    ["Appear above target"] = "Появиться над игроком",
+    ["Sit beside target"] = "Сесть рядом с игроком",
+    ["Spin your character"] = "Вращать своего персонажа",
+    ["Stop troll spin"] = "Остановить вращение персонажа",
+    ["Bump target (physics request)"] = "Толкнуть игрока (физика)",
+    ["Stop troll movement and return"] = "Остановиться и вернуться",
+    ["Target left; troll movement stopped"] = "Игрок вышел; движение остановлено",
+    ["Target character is not ready"] = "Персонаж игрока не загружен",
+    ["Enter a unique target username"] = "Введите точное имя игрока",
+    ["Bump requested; physics depends on the server"] = "Толчок запрошен; результат зависит от сервера",
     ["Property"] = "Дома",
     ["Cars"] = "Машины",
     ["Character"] = "Аватар",
@@ -738,6 +759,14 @@ translations = {
     ["Stop vehicle spin"] = "Остановить вращение машины",
     ["Show vehicle speed"] = "Показать скорость машины",
     ["Leave vehicle seat"] = "Покинуть машину",
+    ["Save vehicle position"] = "Сохранить позицию машины",
+    ["Return vehicle to saved position"] = "Вернуть машину к позиции",
+    ["Upright vehicle"] = "Перевернуть машину на колёса",
+    ["Vehicle model not found"] = "Модель машины не найдена",
+    ["Vehicle position saved for this session"] = "Позиция машины сохранена до выхода",
+    ["Save a vehicle position first"] = "Сначала сохраните позицию машины",
+    ["Vehicle teleport requested"] = "Телепорт машины запрошен",
+    ["Vehicle upright requested"] = "Выравнивание машины запрошено",
     ["Teleport to nearest vehicle seat"] = "К ближайшей машине",
     ["Restore vehicle speed"] = "Вернуть скорость машины",
     ["Disable nitro"] = "Отключить нитро",
@@ -1407,6 +1436,153 @@ do
 end
 
 
+-- Module: 36_troll.lua
+section("Troll")
+
+do
+    local targetBox = inputBox("Troll target username")
+    local radiusBox = inputBox("Orbit radius (3-15)", "6")
+    local selected, origin
+    local elapsed, angle, radius = 0, 0, 6
+
+    local function resolveTarget()
+        local target = findPlayer(targetBox.Text)
+        if not target then
+            notify("Enter a unique target username")
+            return nil
+        end
+        return target
+    end
+
+    local function targetRoot(target)
+        return target and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+    end
+
+    local function begin(key, otherKey)
+        local target = resolveTarget()
+        local root = extra.root()
+        if not target or not root or not targetRoot(target) then
+            error("Target or character is not ready")
+        end
+        local newRadius = radius
+        if key == "trollOrbit" then
+            newRadius = extra.number(radiusBox, 3, 15)
+            if not newRadius then error("Invalid orbit radius") end
+        end
+        local previousOrigin = flags[otherKey] and origin or nil
+        if flags[otherKey] then setters[otherKey](false) end
+        selected = target
+        origin = previousOrigin or root.CFrame
+        lastTeleport = origin
+        radius, elapsed, angle = newRadius, 0, 0
+    end
+
+    local function finish()
+        selected = nil
+        elapsed = 0
+    end
+
+    toggle("Follow target", "trollFollow", function(enabled)
+        if enabled then begin("trollFollow", "trollOrbit") else finish() end
+    end)
+
+    toggle("Orbit target", "trollOrbit", function(enabled)
+        if enabled then begin("trollOrbit", "trollFollow") else finish() end
+    end)
+
+    local function moveNear(x, y, z, jump)
+        local target = resolveTarget()
+        local targetPart = targetRoot(target)
+        if not targetPart then notify("Target character is not ready"); return false end
+        local _, _, root = characterParts()
+        if not root then notify("Character is not ready"); return false end
+        teleport(targetPart.CFrame * CFrame.new(x, y, z))
+        if jump then
+            local _, humanoid = characterParts()
+            if humanoid then humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end
+        end
+        return true
+    end
+
+    button("Appear behind target", function() moveNear(0, 0, 4, false) end)
+    button("Appear in front of target", function() moveNear(0, 0, -4, false) end)
+    button("Appear left of target", function() moveNear(-4, 0, 0, false) end)
+    button("Appear right of target", function() moveNear(4, 0, 0, false) end)
+    button("Jump beside target", function() moveNear(4, 0, 0, true) end)
+    button("Appear above target", function() moveNear(0, 6, 0, false) end)
+    button("Sit beside target", function()
+        if moveNear(4, 0, 0, false) then
+            local _, humanoid = characterParts()
+            if humanoid then humanoid.Sit = true end
+        end
+    end)
+    button("Spin your character", function()
+        local root = extra.root()
+        if root then
+            local ok = extra.set("trollSpin", root, "AssemblyAngularVelocity", Vector3.new(0, 12, 0))
+            notify(ok and "Character spin requested" or "Character spin unavailable")
+        end
+    end)
+    button("Stop troll spin", function()
+        local root = extra.root()
+        if root then
+            extra.restore("trollSpin")
+            root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+            notify("Character spin stopped")
+        end
+    end)
+
+    button("Bump target (physics request)", function()
+        local target = resolveTarget()
+        local targetPart = targetRoot(target)
+        local root = extra.root()
+        if not root or not targetPart then notify("Target character is not ready"); return end
+        teleport(targetPart.CFrame * CFrame.new(0, 0, 3))
+        root.AssemblyLinearVelocity = targetPart.CFrame.LookVector * 60 + Vector3.new(0, 5, 0)
+        notify("Bump requested; physics depends on the server")
+    end)
+
+    button("Stop troll movement and return", function()
+        if flags.trollFollow then setters.trollFollow(false) end
+        if flags.trollOrbit then setters.trollOrbit(false) end
+        if origin then teleport(origin); origin = nil else notify("No troll start position saved") end
+    end)
+
+    connect(RunService.Heartbeat, function(dt)
+        if not selected or not (flags.trollFollow or flags.trollOrbit) then return end
+        elapsed = elapsed + dt
+        if elapsed < 0.4 then return end
+        local step = elapsed
+        elapsed = 0
+        local character, _, root = characterParts()
+        local other = targetRoot(selected)
+        if not character or not root or not other then return end
+        if flags.trollFollow then
+            if (root.Position - other.Position).Magnitude > 4 then
+                character:PivotTo(other.CFrame * CFrame.new(0, 0, 4))
+            end
+        else
+            angle = (angle + step * 1.5) % (math.pi * 2)
+            character:PivotTo(other.CFrame * CFrame.new(math.cos(angle) * radius, 0, math.sin(angle) * radius))
+        end
+    end)
+
+    connect(Players.PlayerRemoving, function(target)
+        if target ~= selected then return end
+        if flags.trollFollow then setters.trollFollow(false) end
+        if flags.trollOrbit then setters.trollOrbit(false) end
+        notify("Target left; troll movement stopped")
+    end)
+
+    connect(player.CharacterAdded, function()
+        extra.restore("trollSpin")
+        if flags.trollFollow then setters.trollFollow(false) end
+        if flags.trollOrbit then setters.trollOrbit(false) end
+        origin = nil
+    end)
+end
+
+
 -- Module: 40_houses.lua
 section("Houses")
 button("Disable nearby door collision (local)", function()
@@ -1638,7 +1814,7 @@ end
 
 
 -- Module: 50_vehicle.lua
-section("Vehicle")
+section("Brookhaven car")
 local vehicleBox = inputBox("Vehicle MaxSpeed (1-300)", "80")
 button("Set vehicle speed", function() if setNumber(vehicleBox, "vehicle", 1, 300) then setters.vehicle(true) end end)
 toggle("Vehicle MaxSpeed", "vehicle", function(enabled) if not enabled then restoreVehicles() end end)
@@ -1648,7 +1824,6 @@ toggle("Nitro while accelerating", "nitro")
 
 
 -- Module: 55_vehicle_extra.lua
-section("Vehicle tools")
 
 do
     local boost = inputBox("Impulse strength (1-200)", "50")
@@ -1705,6 +1880,48 @@ do
         end
     end)
 
+    local savedCarPosition
+    local function vehicleModel(seat)
+        local ancestor = seat.Parent
+        local model
+        while ancestor and ancestor ~= Workspace do
+            if ancestor:IsA("Model") then model = ancestor end
+            ancestor = ancestor.Parent
+        end
+        return model
+    end
+
+    button("Save vehicle position", function()
+        local seat = extra.seat()
+        local model = seat and vehicleModel(seat)
+        if not model then notify("Vehicle model not found"); return end
+        savedCarPosition = model:GetPivot()
+        notify("Vehicle position saved for this session")
+    end)
+
+    button("Return vehicle to saved position", function()
+        local seat = extra.seat()
+        local model = seat and vehicleModel(seat)
+        if not model then notify("Vehicle model not found"); return end
+        if not savedCarPosition then notify("Save a vehicle position first"); return end
+        model:PivotTo(savedCarPosition)
+        notify("Vehicle teleport requested")
+    end)
+
+    button("Upright vehicle", function()
+        local seat = extra.seat()
+        local model = seat and vehicleModel(seat)
+        if not model then notify("Vehicle model not found"); return end
+        local pivot = model:GetPivot()
+        local direction = Vector3.new(pivot.LookVector.X, 0, pivot.LookVector.Z)
+        if direction.Magnitude < 0.01 then direction = Vector3.new(0, 0, -1) end
+        local position = pivot.Position + Vector3.new(0, 3, 0)
+        model:PivotTo(CFrame.lookAt(position, position + direction))
+        seat.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+        seat.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+        notify("Vehicle upright requested")
+    end)
+
     button("Leave vehicle seat", function()
         local humanoid = extra.humanoid()
         if humanoid then
@@ -1745,7 +1962,6 @@ end
 -- Module: 56_vehicle_config.lua
 -- Optional support for vehicles that expose a numeric Configuration.MaxSpeed.
 -- The property is changed on the client; the game may ignore or overwrite it.
-section("Vehicle configuration")
 
 do
     local currentValue
@@ -1817,7 +2033,6 @@ end
 
 
 -- Module: 57_brookhaven_car.lua
-section("Brookhaven car")
 
 do
     local speedBox = inputBox("Brookhaven speed (1-300)", "80")
@@ -2866,6 +3081,7 @@ do
         for _, entry in ipairs(actionIndex) do
             if entry.section ~= "Search" then
                 local text = normalize(entry.label .. " " .. entry.section .. " " .. localize(entry.label) .. " " .. localize(entry.section))
+                if entry.section == "Brookhaven car" then text = text .. " транспорт машина автомобиль vehicle" end
                 if text:find(term, 1, true) then
                     matched = matched + 1
                     if displayed < 40 then
