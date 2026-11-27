@@ -61,7 +61,20 @@ function methods:GetDescendants()
     local function visit(obj) for _, c in ipairs(obj:GetChildren()) do result[#result+1]=c; visit(c) end end
     visit(self); return result
 end
-function methods:FindFirstChild(name) for _, c in ipairs(self:GetChildren()) do if c.Name == name then return c end end end
+function methods:FindFirstChild(name, recursive)
+    for _, c in ipairs(self:GetChildren()) do if c.Name == name then return c end end
+    if recursive then
+        for _, c in ipairs(self:GetChildren()) do local found=c:FindFirstChild(name,true); if found then return found end end
+    end
+end
+function methods:FindFirstChildWhichIsA(class, recursive)
+    for _, c in ipairs(self:GetChildren()) do if c:IsA(class) then return c end end
+    if recursive then
+        for _, c in ipairs(self:GetChildren()) do local found=c:FindFirstChildWhichIsA(class,true); if found then return found end end
+    end
+end
+function methods:GetPivot() return self.pivot or CFrame.new(0,0,0) end
+function methods:FireServer(...) if self.reject then error("rejected") end; self.calls=self.calls or {}; table.insert(self.calls,{...}) end
 function methods:FindFirstChildOfClass(class) for _, c in ipairs(self:GetChildren()) do if c:IsA(class) then return c end end end
 function methods:WaitForChild(name) return assert(self:FindFirstChild(name),name) end
 function methods:GetPropertyChangedSignal() return signal() end
@@ -142,7 +155,23 @@ local function named(name)
     for _, obj in ipairs(playerGui:GetDescendants()) do if obj.Name == name then return obj end end
     error("Missing instance: "..name)
 end
+assert(findText("Установить скорость"))
+named("Group_System").MouseButton1Click:Fire(); assert(named("Command console (local)Page").Visible)
+click("Настройки"); assert(named("SettingsPage").Visible)
+click("English language")
+named("Group_Property").MouseButton1Click:Fire(); assert(named("HousesPage").Visible)
+assert(findText("Houses").Visible and not findText("Vehicle").Visible)
+click("House tools"); assert(named("House toolsPage").Visible)
+named("Group_Cars").MouseButton1Click:Fire(); assert(named("VehiclePage").Visible)
+named("Group_Property").MouseButton1Click:Fire(); assert(named("House toolsPage").Visible)
+named("Group_Navigation").MouseButton1Click:Fire()
+named("Sections").CanvasPosition=Vector2.new(40,0)
+click("Waypoints"); assert(named("Sections").CanvasPosition.X==40)
+named("Group_Cars").MouseButton1Click:Fire()
+named("Group_Navigation").MouseButton1Click:Fire(); assert(named("Sections").CanvasPosition.X==40 and named("WaypointsPage").Visible)
+named("Group_Motion").MouseButton1Click:Fire()
 assert(named("MovementPage").Visible and not named("VehiclePage").Visible)
+named("Group_Cars").MouseButton1Click:Fire(); assert(named("VehiclePage").Visible)
 click("Vehicle"); assert(named("VehiclePage").Visible and not named("MovementPage").Visible)
 click("–"); assert(not named("VehiclePage").Visible)
 click("+"); assert(named("VehiclePage").Visible)
@@ -189,9 +218,49 @@ click("Vehicle configuration speed: OFF"); tick(); assert(configSpeed.Value==80)
 click("Nitro while accelerating: OFF"); tick(); assert(seat.AssemblyLinearVelocity.Z<0)
 humanoid.SeatPart=nil; tick(); assert(seat.MaxSpeed==40 and configSpeed.Value==50)
 click("Vehicle configuration speed: ON"); assert(configSpeed.Value==50)
+local vehicles=child("Folder","Vehicles",world)
+local ownCar=child("Model","LocalCar",vehicles)
+local seats=child("Folder","Seats",ownCar)
+local carSeat=child("VehicleSeat","VehicleSeat",seats); carSeat.Position=Vector3.new(0,0,0)
+local maxSpeed=child("NumberValue","MaxSpeed",carSeat); maxSpeed.Value=40
+local carTurbo=child("StringValue","Turbo",carSeat); carTurbo.Value="20"
+local body=child("Folder","Body",ownCar)
+local bodySeat=child("VehicleSeat","VehicleSeat",body); bodySeat.Position=Vector3.new(0,0,0)
+local topSpeed=child("IntValue","TopSpeed",bodySeat); topSpeed.Value=60
+local bodyTurbo=child("StringValue","Turbo",bodySeat); bodyTurbo.Value="30"
+click("Apply Brookhaven car speed and turbo"); assert(maxSpeed.Value==80 and topSpeed.Value==80 and carTurbo.Value=="50" and bodyTurbo.Value=="50")
+click("Restore Brookhaven car values"); assert(maxSpeed.Value==40 and topSpeed.Value==60 and carTurbo.Value=="20" and bodyTurbo.Value=="30")
+box("Brookhaven speed (1-300)").Text="999"; click("Apply Brookhaven car speed and turbo"); assert(maxSpeed.Value==40)
+box("Brookhaven speed (1-300)").Text="80"; ownCar.Parent=nil; click("Apply Brookhaven car speed and turbo"); assert(maxSpeed.Value==40); ownCar.Parent=vehicles
 local door=child("Part","Door",world); door.Position=Vector3.new(1,0,0); door.CanCollide=true
 click("Disable nearby door collision (local)"); assert(not door.CanCollide)
 click("Restore nearby doors"); assert(door.CanCollide)
+local lots=child("Folder","001_Lots",world)
+local lot=child("Model","Lot42",lots)
+local picked=child("Folder","HousePickedByPlayer",lot)
+local house=child("Model","HouseModel",picked)
+local safe=child("Model","001_Safe",house)
+local safeDoor=child("Part","SafeDoor",safe); safeDoor.CFrame=CFrame.new(12,8,4); safeDoor.Position=Vector3.new(12,8,4); safeDoor.CanCollide=true
+local houseDoors=child("Folder","001_HouseDoors",house)
+local front=child("Part","HouseDoorFront",houseDoors); front.Position=Vector3.new(0,0,0); front.CanCollide=true
+local bell=child("Model","001_DoorBell",house); local bellPart=child("Part","TouchBell",bell); local detector=child("ClickDetector","ClickDetector",bellPart)
+local rang=false; fireclickdetector=function(item) assert(item==detector); rang=true end
+box("Lot name or owner").Text="Lot42"; click("Select house by lot or owner")
+click("Teleport to selected house safe"); assert(character.pivot.Position.X==12 and character.pivot.Position.Y==11)
+safeDoor.Parent=nil; safe.pivot=CFrame.new(20,7,5); click("Teleport to selected house safe"); assert(character.pivot.Position.X==20 and character.pivot.Position.Y==10); safeDoor.Parent=safe
+click("Disable selected house door collision locally"); assert(not front.CanCollide)
+click("Restore nearby doors"); assert(front.CanCollide)
+click("Ring selected house doorbell"); assert(rang)
+fireclickdetector=nil; rang=false; click("Ring selected house doorbell"); assert(not rang)
+local houseRemote=child("RemoteEvent","1Player1sHous1e",remotes)
+click("Toggle your house garage (request)"); assert(houseRemote.calls[1][1]=="GarageDoor")
+click("Toggle your house curtains (request)"); assert(houseRemote.calls[2][1]=="Curtains")
+box("House color RGB (0-255)").Text="300, 0, 0"; click("Set your house color (request)"); assert(#houseRemote.calls==2)
+box("House color RGB (0-255)").Text="1, 2, 3"; click("Set your house color (request)"); assert(houseRemote.calls[3][1]=="ColorPickHouse")
+box("House music asset ID").Text="123"; click("Play house music (request)"); assert(houseRemote.calls[4][1]=="PickHouseMusicText" and houseRemote.calls[4][2]=="123")
+game.PlaceId=1; click("Stop house music (request)"); assert(#houseRemote.calls==4); game.PlaceId=4924922222
+click("Stop house music (request)"); assert(houseRemote.calls[5][1]=="PickingHouseMusicStop")
+houseRemote.reject=true; click("Toggle your house garage (request)"); assert(#houseRemote.calls==5); houseRemote.reject=false
 local backpack=localPlayer:FindFirstChildOfClass("Backpack")
 local boom=child("Tool","Boombox",backpack)
 click("Equip owned boombox"); assert(humanoid.equipped==boom)
@@ -256,11 +325,12 @@ click("Pause local audio"); assert(not named("BrookhavenHubLocalAudio").playing)
 click("Resume local audio"); assert(named("BrookhavenHubLocalAudio").playing)
 box("Local gravity (0-500)").Text="50"; click("Set local gravity"); assert(world.Gravity==50)
 box("Effect brightness (-1 to 1)").Text="0.5"; click("Set effect brightness"); assert(lighting:FindFirstChild("BrookhavenHubColor"))
-click("Unload hub"); assert(not playerGui:FindFirstChild("BrookhavenHub")); assert(humanoid.WalkSpeed==22 and humanoid.JumpPower==50 and humanoid.UseJumpPower==false and lighting.Brightness==1 and lighting.ClockTime==9 and world.Gravity==196.2 and not lighting:FindFirstChild("BrookhavenHubColor"))
+click("Apply Brookhaven car speed and turbo"); assert(maxSpeed.Value==80 and carTurbo.Value=="50")
+click("Unload hub"); assert(maxSpeed.Value==40 and carTurbo.Value=="20"); assert(not playerGui:FindFirstChild("BrookhavenHub")); assert(humanoid.WalkSpeed==22 and humanoid.JumpPower==50 and humanoid.UseJumpPower==false and lighting.Brightness==1 and lighting.ClockTime==9 and world.Gravity==196.2 and not lighting:FindFirstChild("BrookhavenHubColor"))
 tick(); assert(humanoid.WalkSpeed==22)
-chunk(); assert(playerGui:FindFirstChild("BrookhavenHub"))
+chunk(); assert(playerGui:FindFirstChild("BrookhavenHub")); click("English language")
 click("Set walk speed"); tick(); assert(humanoid.WalkSpeed==32)
 chunk(); assert(humanoid.WalkSpeed==22)
-assert(playerGui:FindFirstChild("BrookhavenHub")); click("Unload hub")
+assert(playerGui:FindFirstChild("BrookhavenHub")); click("English language"); click("Unload hub")
 tick(); assert(humanoid.WalkSpeed==22)
 print("smoke: lifecycle and client controls passed")

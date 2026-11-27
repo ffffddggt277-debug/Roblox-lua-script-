@@ -53,6 +53,7 @@ local function disconnectAll(list)
     table.clear(list)
 end
 local function notify(message)
+    message = localize(message)
     if status then status.Text = message end
     if eventFeed then eventFeed(message) end
 end
@@ -206,24 +207,29 @@ local function make(class, props, parent)
     return instance
 end
 local panel = make("Frame", {Name = "Panel", Size = UDim2.new(0.9, 0, 0.85, 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = Color3.fromRGB(23, 26, 36), BorderSizePixel = 0}, gui)
-make("UISizeConstraint", {MaxSize = Vector2.new(340, 420)}, panel)
+make("UISizeConstraint", {MaxSize = Vector2.new(480, 540)}, panel)
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, panel)
 local header = make("TextLabel", {Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Color3.fromRGB(35, 42, 58), Text = "Brookhaven RP Hub", TextColor3 = Color3.new(1, 1, 1), TextSize = 18, Font = Enum.Font.GothamBold, Active = true}, panel)
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, header)
 local close = make("TextButton", {Size = UDim2.new(0, 36, 0, 34), Position = UDim2.new(1, -38, 0, 3), BackgroundColor3 = Color3.fromRGB(130, 52, 58), Text = "X", TextColor3 = Color3.new(1, 1, 1), TextSize = 18}, header)
 make("UICorner", {CornerRadius = UDim.new(0, 6)}, close)
 status = make("TextLabel", {Size = UDim2.new(1, -16, 0, 32), Position = UDim2.new(0, 8, 1, -36), BackgroundTransparency = 1, Text = "Ready", TextColor3 = Color3.fromRGB(170, 210, 255), TextSize = 13, TextWrapped = true, Font = Enum.Font.Gotham}, panel)
-local tabs = make("ScrollingFrame", {Size = UDim2.new(1, -16, 0, 34), Position = UDim2.new(0, 8, 0, 43), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.X}, panel)
+local groupsBar = make("ScrollingFrame", {Name = "Groups", Size = UDim2.new(1, -16, 0, 34), Position = UDim2.new(0, 8, 0, 43), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.X}, panel)
+local groupsLayout = make("UIListLayout", {Padding = UDim.new(0, 5), FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder}, groupsBar)
+connect(groupsLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function() groupsBar.CanvasSize = UDim2.new(0, groupsLayout.AbsoluteContentSize.X + 8, 0, 0) end)
+local tabs = make("ScrollingFrame", {Name = "Sections", Size = UDim2.new(1, -16, 0, 34), Position = UDim2.new(0, 8, 0, 78), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.X}, panel)
 local tabLayout = make("UIListLayout", {Padding = UDim.new(0, 5), FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder}, tabs)
 connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function() tabs.CanvasSize = UDim2.new(0, tabLayout.AbsoluteContentSize.X + 8, 0, 0) end)
 local minimize = make("TextButton", {Size = UDim2.new(0, 36, 0, 34), Position = UDim2.new(1, -78, 0, 3), BackgroundColor3 = Color3.fromRGB(65, 78, 99), Text = "–", TextColor3 = Color3.new(1, 1, 1), TextSize = 20}, header)
 make("UICorner", {CornerRadius = UDim.new(0, 6)}, minimize)
 local pages, tabButtons, scroll = {}, {}, nil
+local groups, pageGroups, activeGroup = {}, {}, nil
 local minimized, activePage = false, nil
 local function toggleMinimized()
     minimized = not minimized
     panel.Size = minimized and UDim2.new(0.9, 0, 0, 40) or UDim2.new(0.9, 0, 0.85, 0)
     tabs.Visible = not minimized
+    groupsBar.Visible = not minimized
     status.Visible = not minimized
     for _, page in ipairs(pages) do page.Visible = not minimized and page == activePage end
     minimize.Text = minimized and "+" or "–"
@@ -255,25 +261,63 @@ connect(UserInputService.InputChanged, function(input)
 end)
 local order, tabOrder = 0, 0
 local actionIndex, activeSection = {}, nil
+local categoryFor = {
+    ["Movement"] = "Motion", ["Movement +"] = "Motion",
+    ["Travel"] = "Navigation", ["Waypoints"] = "Navigation", ["Places"] = "Navigation",
+    ["Brookhaven places"] = "Navigation", ["Quick movement"] = "Navigation",
+    ["Players"] = "People", ["Player tools"] = "People",
+    ["Houses"] = "Property", ["House tools"] = "Property", ["House actions"] = "Property",
+    ["Vehicle"] = "Cars", ["Vehicle tools"] = "Cars", ["Vehicle configuration"] = "Cars", ["Brookhaven car"] = "Cars",
+    ["Avatar and tools"] = "Character", ["Avatar visibility"] = "Character", ["Tools and music"] = "Character",
+    ["World"] = "Scene", ["Camera"] = "Scene", ["Lighting"] = "Scene", ["Visual effects"] = "Scene", ["Overlay"] = "Scene",
+    ["Command console (local)"] = "System", ["Settings"] = "System", ["Search"] = "System",
+    ["Profiles"] = "System", ["Activity log"] = "System", ["Server info"] = "System", ["Rejoin"] = "System",
+}
+local categoryOrder = {Property = 1, Cars = 2, Motion = 3, Navigation = 4, People = 5, Character = 6, Scene = 7, System = 8}
+local function showPage(page, category)
+    if activeGroup ~= category then
+        if activeGroup then groups[activeGroup].scrollPosition = tabs.CanvasPosition end
+        tabs.CanvasPosition = groups[category].scrollPosition or Vector2.new(0, 0)
+    end
+    activePage, activeGroup = page, category
+    for i, other in ipairs(pages) do
+        other.Visible = other == page and not minimized
+        tabButtons[i].Visible = pageGroups[i] == category
+        tabButtons[i].BackgroundColor3 = other == page and Color3.fromRGB(46, 118, 170) or Color3.fromRGB(46, 55, 73)
+    end
+    for name, group in pairs(groups) do
+        group.button.BackgroundColor3 = name == category and Color3.fromRGB(46, 118, 170) or Color3.fromRGB(46, 55, 73)
+    end
+    groups[category].lastPage = page
+end
 local function section(text)
     order, tabOrder, activeSection = 0, tabOrder + 1, text
-    local page = make("ScrollingFrame", {Name = text .. "Page", Size = UDim2.new(1, -16, 1, -120), Position = UDim2.new(0, 8, 0, 80), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, CanvasSize = UDim2.new(0, 0, 0, 0), Visible = false}, panel)
+    local category = categoryFor[text] or "System"
+    local group = groups[category]
+    if not group then
+        local count = 0
+        for _ in pairs(groups) do count = count + 1 end
+        local groupButton = make("TextButton", {Name = "Group_" .. category, LayoutOrder = categoryOrder[category] or count + 1, Size = UDim2.new(0, 95, 0, 29), BackgroundColor3 = Color3.fromRGB(46, 55, 73), Text = category, TextColor3 = Color3.new(1, 1, 1), TextSize = 13, Font = Enum.Font.GothamBold}, groupsBar)
+        make("UICorner", {CornerRadius = UDim.new(0, 5)}, groupButton)
+        bindCaption(groupButton, "Text", category)
+        group = {button = groupButton}
+        groups[category] = group
+        connect(groupButton.MouseButton1Click, function()
+            if group.lastPage then showPage(group.lastPage, category) end
+        end)
+    end
+    local page = make("ScrollingFrame", {Name = text .. "Page", Size = UDim2.new(1, -16, 1, -155), Position = UDim2.new(0, 8, 0, 115), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, CanvasSize = UDim2.new(0, 0, 0, 0), Visible = false}, panel)
     local layout = make("UIListLayout", {Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder}, page)
     connect(layout:GetPropertyChangedSignal("AbsoluteContentSize"), function() page.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 8) end)
-    local tab = make("TextButton", {LayoutOrder = tabOrder, Size = UDim2.new(0, math.max(70, #text * 8 + 20), 0, 29), BackgroundColor3 = Color3.fromRGB(46, 55, 73), Text = text, TextColor3 = Color3.new(1, 1, 1), TextSize = 12, TextScaled = true, Font = Enum.Font.Gotham}, tabs)
+    local tab = make("TextButton", {LayoutOrder = tabOrder, Size = UDim2.new(0, math.max(90, #text * 8 + 20), 0, 29), BackgroundColor3 = Color3.fromRGB(46, 55, 73), Text = text, TextColor3 = Color3.new(1, 1, 1), TextSize = 12, TextScaled = true, Font = Enum.Font.Gotham, Visible = category == activeGroup}, tabs)
     make("UICorner", {CornerRadius = UDim.new(0, 5)}, tab)
     bindCaption(tab, "Text", text)
     table.insert(pages, page)
     table.insert(tabButtons, tab)
-    local function selectPage()
-        activePage = page
-        for i, other in ipairs(pages) do
-            other.Visible = other == page and not minimized
-            tabButtons[i].BackgroundColor3 = other == page and Color3.fromRGB(46, 118, 170) or Color3.fromRGB(46, 55, 73)
-        end
-    end
-    connect(tab.MouseButton1Click, selectPage)
-    if tabOrder == 1 then selectPage() end
+    table.insert(pageGroups, category)
+    if not group.lastPage then group.lastPage = page end
+    connect(tab.MouseButton1Click, function() showPage(page, category) end)
+    if not activePage then showPage(page, category) end
     scroll = page
 end
 local function button(label, callback, suffix)
@@ -307,6 +351,7 @@ local function toggle(label, key, change)
             if not ok then flags[key] = old; error(err) end
         end
         b.Text = localize(label) .. (flags[key] and ": ON" or ": OFF")
+        b.BackgroundColor3 = flags[key] and Color3.fromRGB(34, 112, 91) or Color3.fromRGB(46, 55, 73)
         notify(b.Text)
     end
     b = button(label, function() set(not flags[key]) end, function() return flags[key] and ": ON" or ": OFF" end)

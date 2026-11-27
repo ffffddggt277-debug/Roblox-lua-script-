@@ -71,15 +71,57 @@ do
         if cf then teleport(cf * CFrame.new(0, 5, 0)) else notify("No loaded house position") end
     end)
 
+    local function selectedModel()
+        if not selectedLot or not selectedLot.Parent then
+            notify("Select a house first")
+            return nil
+        end
+        local picked = selectedLot:FindFirstChild("HousePickedByPlayer")
+        return picked and picked:FindFirstChild("HouseModel") or selectedLot
+    end
+
     button("Teleport to selected house safe", function()
-        if not selectedLot or not selectedLot.Parent then notify("Select a house first"); return end
-        for _, object in ipairs(selectedLot:GetDescendants()) do
-            if object:IsA("BasePart") and object.Name:lower():find("safe", 1, true) then
-                teleport(object.CFrame * CFrame.new(0, 3, 0))
-                return
+        local house = selectedModel()
+        if not house then return end
+        local safe = house:FindFirstChild("001_Safe", true)
+        local door = safe and safe:FindFirstChild("SafeDoor", true)
+        local cf = door and door:IsA("BasePart") and door.CFrame or (safe and positionOf(safe))
+        if not cf then
+            for _, object in ipairs(house:GetDescendants()) do
+                if object:IsA("BasePart") and object.Name:lower():find("safe", 1, true) then
+                    cf = object.CFrame
+                    break
+                end
             end
         end
-        notify("No named safe part found in selected lot")
+        if cf then teleport(cf * CFrame.new(0, 3, 0)) else notify("No loaded safe found in selected house") end
+    end)
+
+    button("Disable selected house door collision locally", function()
+        local house = selectedModel()
+        if not house then return end
+        local doors = house:FindFirstChild("001_HouseDoors", true)
+        if not doors then notify("House doors are not loaded"); return end
+        local count = 0
+        for _, part in ipairs(doors:GetDescendants()) do
+            if part:IsA("BasePart") then
+                if doorOriginals[part] == nil then doorOriginals[part] = part.CanCollide end
+                part.CanCollide = false
+                count = count + 1
+            end
+        end
+        notify(language == "ru" and ("Локально изменено дверных деталей: " .. count) or ("Changed " .. count .. " house door parts locally"))
+    end)
+
+    button("Ring selected house doorbell", function()
+        local house = selectedModel()
+        if not house then return end
+        if type(fireclickdetector) ~= "function" then notify("Doorbell requires fireclickdetector support"); return end
+        local bell = house:FindFirstChild("001_DoorBell", true)
+        local detector = bell and bell:FindFirstChildWhichIsA("ClickDetector", true)
+        if not detector then notify("House doorbell is not loaded"); return end
+        local ok = pcall(fireclickdetector, detector)
+        notify(ok and "Doorbell interaction requested" or "Doorbell interaction failed")
     end)
 
     button("Count loaded houses", function()

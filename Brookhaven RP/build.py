@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 MODULES = (
     "00_core.lua", "05_extensions.lua", "06_language.lua", "10_movement.lua", "15_movement_extra.lua", "20_travel.lua", "25_travel_extra.lua", "26_places.lua", "27_blink.lua", "30_players.lua", "35_players_extra.lua",
-    "40_houses.lua", "45_houses_extra.lua", "50_vehicle.lua", "55_vehicle_extra.lua", "56_vehicle_config.lua", "60_avatar.lua", "62_avatar_extra.lua", "65_tools_extra.lua", "70_world.lua", "75_camera.lua", "78_world_extra.lua", "79_visual.lua",
+    "40_houses.lua", "45_houses_extra.lua", "46_house_actions.lua", "50_vehicle.lua", "55_vehicle_extra.lua", "56_vehicle_config.lua", "57_brookhaven_car.lua", "60_avatar.lua", "62_avatar_extra.lua", "65_tools_extra.lua", "70_world.lua", "75_camera.lua", "78_world_extra.lua", "79_visual.lua",
     "80_admin.lua", "84_overlay.lua", "85_settings.lua", "86_search.lua", "87_profiles.lua", "88_log.lua", "89_server.lua", "89_rejoin.lua", "90_runtime.lua",
 )
 

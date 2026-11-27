@@ -19,7 +19,19 @@
 - [Brookhaven-script с локальной невидимостью](https://github.com/ewertonvinicius015-svg/Brookhaven-script): изменение прозрачности клиента само по себе не подтверждает невидимость для остальных игроков.
 - [Chaos Hub](https://github.com/vuonggiahuyy2013-ship-it/SPAISPACE-HUB-X-BROOKHAVEN): обнаружен протокол запроса игровых предметов; название бумбокса и ответ сервера не проверены.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:4ca129a542fdd1c28e04f4f1d72863fe7c3666d977b446142036d39f05c36663 -->
+
+## Дополнительный поиск домов и машин
+
+Дополнительно проверены архивы 76 новых публичных проектов по запросу `brookhaven language:Lua archived:false size:1..4000`. В 14 обнаружены совпадения с названиями функций домов или машин; автоматически просматривались текстовые файлы размером до 1 МБ, без запуска кода. Эти совпадения не подтверждают работу в игре.
+
+В [Festival Hub](https://github.com/rf0h/brookhavenfestivalXD/blob/main/Festival_Hub.lua) найдены имена объектов `HousePickedByPlayer`, `HouseModel` и `001_Safe`. В [SPAISPACE Hub](https://github.com/spaispacehub-cyber/SPAISPACE-HUB-X-BROOKHAVEN-VIP/blob/main/SPAISPACEHUB.lua) встречаются `SafeDoor`, `001_HouseDoors`, `001_DoorBell`, элементы автомобиля `Seats/VehicleSeat` и `Body/VehicleSeat`, а также запросы управления собственным домом. В [BrookhavenHub](https://github.com/recex/BrookhavenHub/blob/main/Abas/Aba04_Veiculos.lua) рассмотрены клиентские способы управления машиной. Исходный код этих проектов не включён в сборку; реализации хаба написаны отдельно.
+
 ## Каталог проверенных архивов
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 Колонки: лицензия по метаданным GitHub; количество файлов, похожих на код; число файлов с загрузкой/URL; категории совпадений; количество пропущенных больших файлов. `none` означает, что метаданные не указывают лицензию, `NOASSERTION` — неопределённую лицензию.
 

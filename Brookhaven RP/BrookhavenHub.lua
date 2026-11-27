@@ -56,6 +56,7 @@ local function disconnectAll(list)
     table.clear(list)
 end
 local function notify(message)
+    message = localize(message)
     if status then status.Text = message end
     if eventFeed then eventFeed(message) end
 end
@@ -209,24 +210,29 @@ local function make(class, props, parent)
     return instance
 end
 local panel = make("Frame", {Name = "Panel", Size = UDim2.new(0.9, 0, 0.85, 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = Color3.fromRGB(23, 26, 36), BorderSizePixel = 0}, gui)
-make("UISizeConstraint", {MaxSize = Vector2.new(340, 420)}, panel)
+make("UISizeConstraint", {MaxSize = Vector2.new(480, 540)}, panel)
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, panel)
 local header = make("TextLabel", {Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Color3.fromRGB(35, 42, 58), Text = "Brookhaven RP Hub", TextColor3 = Color3.new(1, 1, 1), TextSize = 18, Font = Enum.Font.GothamBold, Active = true}, panel)
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, header)
 local close = make("TextButton", {Size = UDim2.new(0, 36, 0, 34), Position = UDim2.new(1, -38, 0, 3), BackgroundColor3 = Color3.fromRGB(130, 52, 58), Text = "X", TextColor3 = Color3.new(1, 1, 1), TextSize = 18}, header)
 make("UICorner", {CornerRadius = UDim.new(0, 6)}, close)
 status = make("TextLabel", {Size = UDim2.new(1, -16, 0, 32), Position = UDim2.new(0, 8, 1, -36), BackgroundTransparency = 1, Text = "Ready", TextColor3 = Color3.fromRGB(170, 210, 255), TextSize = 13, TextWrapped = true, Font = Enum.Font.Gotham}, panel)
-local tabs = make("ScrollingFrame", {Size = UDim2.new(1, -16, 0, 34), Position = UDim2.new(0, 8, 0, 43), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.X}, panel)
+local groupsBar = make("ScrollingFrame", {Name = "Groups", Size = UDim2.new(1, -16, 0, 34), Position = UDim2.new(0, 8, 0, 43), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.X}, panel)
+local groupsLayout = make("UIListLayout", {Padding = UDim.new(0, 5), FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder}, groupsBar)
+connect(groupsLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function() groupsBar.CanvasSize = UDim2.new(0, groupsLayout.AbsoluteContentSize.X + 8, 0, 0) end)
+local tabs = make("ScrollingFrame", {Name = "Sections", Size = UDim2.new(1, -16, 0, 34), Position = UDim2.new(0, 8, 0, 78), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.X}, panel)
 local tabLayout = make("UIListLayout", {Padding = UDim.new(0, 5), FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder}, tabs)
 connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function() tabs.CanvasSize = UDim2.new(0, tabLayout.AbsoluteContentSize.X + 8, 0, 0) end)
 local minimize = make("TextButton", {Size = UDim2.new(0, 36, 0, 34), Position = UDim2.new(1, -78, 0, 3), BackgroundColor3 = Color3.fromRGB(65, 78, 99), Text = "–", TextColor3 = Color3.new(1, 1, 1), TextSize = 20}, header)
 make("UICorner", {CornerRadius = UDim.new(0, 6)}, minimize)
 local pages, tabButtons, scroll = {}, {}, nil
+local groups, pageGroups, activeGroup = {}, {}, nil
 local minimized, activePage = false, nil
 local function toggleMinimized()
     minimized = not minimized
     panel.Size = minimized and UDim2.new(0.9, 0, 0, 40) or UDim2.new(0.9, 0, 0.85, 0)
     tabs.Visible = not minimized
+    groupsBar.Visible = not minimized
     status.Visible = not minimized
     for _, page in ipairs(pages) do page.Visible = not minimized and page == activePage end
     minimize.Text = minimized and "+" or "–"
@@ -258,25 +264,63 @@ connect(UserInputService.InputChanged, function(input)
 end)
 local order, tabOrder = 0, 0
 local actionIndex, activeSection = {}, nil
+local categoryFor = {
+    ["Movement"] = "Motion", ["Movement +"] = "Motion",
+    ["Travel"] = "Navigation", ["Waypoints"] = "Navigation", ["Places"] = "Navigation",
+    ["Brookhaven places"] = "Navigation", ["Quick movement"] = "Navigation",
+    ["Players"] = "People", ["Player tools"] = "People",
+    ["Houses"] = "Property", ["House tools"] = "Property", ["House actions"] = "Property",
+    ["Vehicle"] = "Cars", ["Vehicle tools"] = "Cars", ["Vehicle configuration"] = "Cars", ["Brookhaven car"] = "Cars",
+    ["Avatar and tools"] = "Character", ["Avatar visibility"] = "Character", ["Tools and music"] = "Character",
+    ["World"] = "Scene", ["Camera"] = "Scene", ["Lighting"] = "Scene", ["Visual effects"] = "Scene", ["Overlay"] = "Scene",
+    ["Command console (local)"] = "System", ["Settings"] = "System", ["Search"] = "System",
+    ["Profiles"] = "System", ["Activity log"] = "System", ["Server info"] = "System", ["Rejoin"] = "System",
+}
+local categoryOrder = {Property = 1, Cars = 2, Motion = 3, Navigation = 4, People = 5, Character = 6, Scene = 7, System = 8}
+local function showPage(page, category)
+    if activeGroup ~= category then
+        if activeGroup then groups[activeGroup].scrollPosition = tabs.CanvasPosition end
+        tabs.CanvasPosition = groups[category].scrollPosition or Vector2.new(0, 0)
+    end
+    activePage, activeGroup = page, category
+    for i, other in ipairs(pages) do
+        other.Visible = other == page and not minimized
+        tabButtons[i].Visible = pageGroups[i] == category
+        tabButtons[i].BackgroundColor3 = other == page and Color3.fromRGB(46, 118, 170) or Color3.fromRGB(46, 55, 73)
+    end
+    for name, group in pairs(groups) do
+        group.button.BackgroundColor3 = name == category and Color3.fromRGB(46, 118, 170) or Color3.fromRGB(46, 55, 73)
+    end
+    groups[category].lastPage = page
+end
 local function section(text)
     order, tabOrder, activeSection = 0, tabOrder + 1, text
-    local page = make("ScrollingFrame", {Name = text .. "Page", Size = UDim2.new(1, -16, 1, -120), Position = UDim2.new(0, 8, 0, 80), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, CanvasSize = UDim2.new(0, 0, 0, 0), Visible = false}, panel)
+    local category = categoryFor[text] or "System"
+    local group = groups[category]
+    if not group then
+        local count = 0
+        for _ in pairs(groups) do count = count + 1 end
+        local groupButton = make("TextButton", {Name = "Group_" .. category, LayoutOrder = categoryOrder[category] or count + 1, Size = UDim2.new(0, 95, 0, 29), BackgroundColor3 = Color3.fromRGB(46, 55, 73), Text = category, TextColor3 = Color3.new(1, 1, 1), TextSize = 13, Font = Enum.Font.GothamBold}, groupsBar)
+        make("UICorner", {CornerRadius = UDim.new(0, 5)}, groupButton)
+        bindCaption(groupButton, "Text", category)
+        group = {button = groupButton}
+        groups[category] = group
+        connect(groupButton.MouseButton1Click, function()
+            if group.lastPage then showPage(group.lastPage, category) end
+        end)
+    end
+    local page = make("ScrollingFrame", {Name = text .. "Page", Size = UDim2.new(1, -16, 1, -155), Position = UDim2.new(0, 8, 0, 115), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, CanvasSize = UDim2.new(0, 0, 0, 0), Visible = false}, panel)
     local layout = make("UIListLayout", {Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder}, page)
     connect(layout:GetPropertyChangedSignal("AbsoluteContentSize"), function() page.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 8) end)
-    local tab = make("TextButton", {LayoutOrder = tabOrder, Size = UDim2.new(0, math.max(70, #text * 8 + 20), 0, 29), BackgroundColor3 = Color3.fromRGB(46, 55, 73), Text = text, TextColor3 = Color3.new(1, 1, 1), TextSize = 12, TextScaled = true, Font = Enum.Font.Gotham}, tabs)
+    local tab = make("TextButton", {LayoutOrder = tabOrder, Size = UDim2.new(0, math.max(90, #text * 8 + 20), 0, 29), BackgroundColor3 = Color3.fromRGB(46, 55, 73), Text = text, TextColor3 = Color3.new(1, 1, 1), TextSize = 12, TextScaled = true, Font = Enum.Font.Gotham, Visible = category == activeGroup}, tabs)
     make("UICorner", {CornerRadius = UDim.new(0, 5)}, tab)
     bindCaption(tab, "Text", text)
     table.insert(pages, page)
     table.insert(tabButtons, tab)
-    local function selectPage()
-        activePage = page
-        for i, other in ipairs(pages) do
-            other.Visible = other == page and not minimized
-            tabButtons[i].BackgroundColor3 = other == page and Color3.fromRGB(46, 118, 170) or Color3.fromRGB(46, 55, 73)
-        end
-    end
-    connect(tab.MouseButton1Click, selectPage)
-    if tabOrder == 1 then selectPage() end
+    table.insert(pageGroups, category)
+    if not group.lastPage then group.lastPage = page end
+    connect(tab.MouseButton1Click, function() showPage(page, category) end)
+    if not activePage then showPage(page, category) end
     scroll = page
 end
 local function button(label, callback, suffix)
@@ -310,6 +354,7 @@ local function toggle(label, key, change)
             if not ok then flags[key] = old; error(err) end
         end
         b.Text = localize(label) .. (flags[key] and ": ON" or ": OFF")
+        b.BackgroundColor3 = flags[key] and Color3.fromRGB(34, 112, 91) or Color3.fromRGB(46, 55, 73)
         notify(b.Text)
     end
     b = button(label, function() set(not flags[key]) end, function() return flags[key] and ": ON" or ": OFF" end)
@@ -467,6 +512,14 @@ end
 -- Module: 06_language.lua
 -- Captions are translated separately from command names so saved commands stay stable.
 translations = {
+    ["Motion"] = "Движение",
+    ["Navigation"] = "Маршруты",
+    ["People"] = "Игроки",
+    ["Property"] = "Дома",
+    ["Cars"] = "Машины",
+    ["Character"] = "Аватар",
+    ["Scene"] = "Мир",
+    ["System"] = "Меню",
     ["Movement"] = "Движение",
     ["Movement +"] = "Движение +",
     ["Travel"] = "Перемещение",
@@ -512,9 +565,41 @@ translations = {
     ["Player tools"] = "Игроки +",
     ["Houses"] = "Дома",
     ["House tools"] = "Дома +",
+    ["House actions"] = "Мой дом",
+    ["Select a house first"] = "Сначала выберите дом",
+    ["House doors are not loaded"] = "Двери дома не загружены",
+    ["No loaded safe found in selected house"] = "Сейф выбранного дома не найден",
+    ["Doorbell requires fireclickdetector support"] = "Экзекутор не поддерживает звонок в дверь",
+    ["House doorbell is not loaded"] = "Звонок выбранного дома не найден",
+    ["Doorbell interaction requested"] = "Отправлен запрос звонка",
+    ["Doorbell interaction failed"] = "Не удалось позвонить",
+    ["House actions are available only in Brookhaven RP"] = "Функции дома доступны только в Brookhaven RP",
+    ["House controls are unavailable in this game version"] = "Управление домом недоступно в этой версии игры",
+    ["Request sent to server; check your house"] = "Запрос отправлен; проверьте свой дом",
+    ["House request failed"] = "Не удалось отправить запрос дому",
+    ["Your Brookhaven car is not loaded"] = "Ваша машина Brookhaven не загружена",
+    ["No supported speed or turbo values found"] = "Настройки скорости и турбо не найдены",
+    ["Brookhaven car values restored locally"] = "Настройки машины восстановлены локально",
+    ["Character is not ready"] = "Персонаж ещё не загружен",
+    ["Sit in a VehicleSeat first"] = "Сначала сядьте в машину",
+    ["Disable selected house door collision locally"] = "Убрать столкновения дверей выбранного дома локально",
+    ["Ring selected house doorbell"] = "Позвонить в дверь выбранного дома",
+    ["Toggle your house garage (request)"] = "Переключить гараж своего дома",
+    ["Toggle your house curtains (request)"] = "Переключить шторы своего дома",
+    ["Set your house color (request)"] = "Изменить цвет своего дома",
+    ["House color RGB (0-255)"] = "Цвет дома RGB (0-255)",
+    ["House music asset ID"] = "ID музыки дома",
+    ["Play house music (request)"] = "Включить музыку дома",
+    ["Stop house music (request)"] = "Остановить музыку дома",
     ["Vehicle"] = "Транспорт",
     ["Vehicle tools"] = "Транспорт +",
     ["Vehicle configuration"] = "Настройки машины",
+    ["Brookhaven car"] = "Машина Brookhaven",
+    ["Brookhaven speed (1-300)"] = "Скорость Brookhaven (1-300)",
+    ["Brookhaven turbo (0-300)"] = "Турбо Brookhaven (0-300)",
+    ["Apply Brookhaven car speed and turbo"] = "Применить скорость и турбо машины",
+    ["Restore Brookhaven car values"] = "Вернуть настройки машины",
+    ["Show Brookhaven car controls"] = "Показать настройки машины",
     ["Vehicle configuration speed"] = "Скорость в конфигурации машины",
     ["Show vehicle configuration speed"] = "Показать скорость в конфигурации",
     ["Avatar and tools"] = "Персонаж",
@@ -1429,15 +1514,57 @@ do
         if cf then teleport(cf * CFrame.new(0, 5, 0)) else notify("No loaded house position") end
     end)
 
+    local function selectedModel()
+        if not selectedLot or not selectedLot.Parent then
+            notify("Select a house first")
+            return nil
+        end
+        local picked = selectedLot:FindFirstChild("HousePickedByPlayer")
+        return picked and picked:FindFirstChild("HouseModel") or selectedLot
+    end
+
     button("Teleport to selected house safe", function()
-        if not selectedLot or not selectedLot.Parent then notify("Select a house first"); return end
-        for _, object in ipairs(selectedLot:GetDescendants()) do
-            if object:IsA("BasePart") and object.Name:lower():find("safe", 1, true) then
-                teleport(object.CFrame * CFrame.new(0, 3, 0))
-                return
+        local house = selectedModel()
+        if not house then return end
+        local safe = house:FindFirstChild("001_Safe", true)
+        local door = safe and safe:FindFirstChild("SafeDoor", true)
+        local cf = door and door:IsA("BasePart") and door.CFrame or (safe and positionOf(safe))
+        if not cf then
+            for _, object in ipairs(house:GetDescendants()) do
+                if object:IsA("BasePart") and object.Name:lower():find("safe", 1, true) then
+                    cf = object.CFrame
+                    break
+                end
             end
         end
-        notify("No named safe part found in selected lot")
+        if cf then teleport(cf * CFrame.new(0, 3, 0)) else notify("No loaded safe found in selected house") end
+    end)
+
+    button("Disable selected house door collision locally", function()
+        local house = selectedModel()
+        if not house then return end
+        local doors = house:FindFirstChild("001_HouseDoors", true)
+        if not doors then notify("House doors are not loaded"); return end
+        local count = 0
+        for _, part in ipairs(doors:GetDescendants()) do
+            if part:IsA("BasePart") then
+                if doorOriginals[part] == nil then doorOriginals[part] = part.CanCollide end
+                part.CanCollide = false
+                count = count + 1
+            end
+        end
+        notify(language == "ru" and ("Локально изменено дверных деталей: " .. count) or ("Changed " .. count .. " house door parts locally"))
+    end)
+
+    button("Ring selected house doorbell", function()
+        local house = selectedModel()
+        if not house then return end
+        if type(fireclickdetector) ~= "function" then notify("Doorbell requires fireclickdetector support"); return end
+        local bell = house:FindFirstChild("001_DoorBell", true)
+        local detector = bell and bell:FindFirstChildWhichIsA("ClickDetector", true)
+        if not detector then notify("House doorbell is not loaded"); return end
+        local ok = pcall(fireclickdetector, detector)
+        notify(ok and "Doorbell interaction requested" or "Doorbell interaction failed")
     end)
 
     button("Count loaded houses", function()
@@ -1452,6 +1579,60 @@ do
         for _, lot in ipairs(folder:GetChildren()) do table.insert(names, lot.Name) end
         table.sort(names)
         notify(#names > 0 and table.concat(names, ", ") or "No lots loaded")
+    end)
+end
+
+
+-- Module: 46_house_actions.lua
+section("House actions")
+
+do
+    local function request(action, argument)
+        if game.PlaceId ~= 4924922222 then
+            notify("House actions are available only in Brookhaven RP")
+            return
+        end
+        local storage = game:GetService("ReplicatedStorage")
+        local folder = storage:FindFirstChild("RE")
+        local remote = folder and folder:FindFirstChild("1Player1sHous1e")
+        if not remote or not remote:IsA("RemoteEvent") then
+            notify("House controls are unavailable in this game version")
+            return
+        end
+        local ok = pcall(function()
+            if argument == nil then remote:FireServer(action) else remote:FireServer(action, argument) end
+        end)
+        notify(ok and "Request sent to server; check your house" or "House request failed")
+    end
+
+    button("Toggle your house garage (request)", function()
+        request("GarageDoor")
+    end)
+
+    button("Toggle your house curtains (request)", function()
+        request("Curtains")
+    end)
+
+    local color = inputBox("House color RGB (0-255)", "255, 255, 255")
+    button("Set your house color (request)", function()
+        local r, g, b = color.Text:match("^%s*([^,]+),%s*([^,]+),%s*([^,]+)%s*$")
+        r, g, b = tonumber(r), tonumber(g), tonumber(b)
+        if not r or not g or not b or r ~= r or g ~= g or b ~= b or r < 0 or g < 0 or b < 0 or r > 255 or g > 255 or b > 255 then
+            notify("Enter RGB values between 0 and 255")
+            return
+        end
+        request("ColorPickHouse", Color3.fromRGB(r, g, b))
+    end)
+
+    local music = inputBox("House music asset ID")
+    button("Play house music (request)", function()
+        local id = music.Text:match("^%s*(%d+)%s*$")
+        if not id or #id > 20 then notify("Enter a numeric audio asset ID"); return end
+        request("PickHouseMusicText", id)
+    end)
+
+    button("Stop house music (request)", function()
+        request("PickingHouseMusicStop", "")
     end)
 end
 
@@ -1632,6 +1813,74 @@ do
 
     connect(player.CharacterAdded, resetConfig)
     table.insert(extensionCleanups, resetConfig)
+end
+
+
+-- Module: 57_brookhaven_car.lua
+section("Brookhaven car")
+
+do
+    local speedBox = inputBox("Brookhaven speed (1-300)", "80")
+    local turboBox = inputBox("Brookhaven turbo (0-300)", "50")
+
+    local function ownCar()
+        local vehicles = Workspace:FindFirstChild("Vehicles")
+        return vehicles and vehicles:FindFirstChild(player.Name .. "Car")
+    end
+
+    local function controls(car)
+        local targets = {}
+        for _, containerName in ipairs({"Seats", "Body"}) do
+            local container = car:FindFirstChild(containerName)
+            local seat = container and container:FindFirstChild("VehicleSeat")
+            if seat then
+                for _, name in ipairs({"MaxSpeed", "TopSpeed"}) do
+                    local value = seat:FindFirstChild(name)
+                    if value and (value:IsA("NumberValue") or value:IsA("IntValue")) then
+                        table.insert(targets, {object = value, kind = "speed"})
+                    end
+                end
+                local turbo = seat:FindFirstChild("Turbo")
+                if turbo and turbo:IsA("StringValue") then
+                    table.insert(targets, {object = turbo, kind = "turbo"})
+                end
+            end
+        end
+        return targets
+    end
+
+    button("Apply Brookhaven car speed and turbo", function()
+        local speed = extra.number(speedBox, 1, 300)
+        local turbo = extra.number(turboBox, 0, 300)
+        if not speed or not turbo then return end
+        local car = ownCar()
+        if not car then notify("Your Brookhaven car is not loaded"); return end
+        local targets = controls(car)
+        if #targets == 0 then notify("No supported speed or turbo values found"); return end
+        local changed = 0
+        for _, item in ipairs(targets) do
+            local value = item.kind == "turbo" and tostring(turbo) or speed
+            if item.kind == "speed" and item.object:IsA("IntValue") then value = math.floor(speed) end
+            if extra.set("brookhavenCar", item.object, "Value", value) then changed = changed + 1 end
+        end
+        notify(language == "ru" and ("Локально изменено параметров машины: " .. changed .. " из " .. #targets) or ("Changed " .. changed .. " of " .. #targets .. " car values locally"))
+    end)
+
+    button("Restore Brookhaven car values", function()
+        extra.restore("brookhavenCar")
+        notify("Brookhaven car values restored locally")
+    end)
+
+    button("Show Brookhaven car controls", function()
+        local car = ownCar()
+        if not car then notify("Your Brookhaven car is not loaded"); return end
+        local targets = controls(car)
+        local entries = {}
+        for _, item in ipairs(targets) do
+            table.insert(entries, item.object.Name .. ": " .. tostring(item.object.Value))
+        end
+        notify(#entries > 0 and table.concat(entries, " | ") or "No supported speed or turbo values found")
+    end)
 end
 
 
@@ -3075,4 +3324,5 @@ connect(RunService.Heartbeat, function(dt)
         if targetHumanoid and Workspace.CurrentCamera then Workspace.CurrentCamera.CameraSubject = targetHumanoid end
     end
 end)
-notify("Ready. Client effects may be limited by the game.")
+setLanguage("ru")
+notify("Готово. Доступность функций зависит от игры.")

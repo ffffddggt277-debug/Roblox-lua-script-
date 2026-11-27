@@ -94,4 +94,5 @@ connect(RunService.Heartbeat, function(dt)
         if targetHumanoid and Workspace.CurrentCamera then Workspace.CurrentCamera.CameraSubject = targetHumanoid end
     end
 end)
-notify("Ready. Client effects may be limited by the game.")
+setLanguage("ru")
+notify("Готово. Доступность функций зависит от игры.")
