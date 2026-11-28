@@ -6,6 +6,8 @@ do
     local TARGET_UNIVERSE = 10563114921
     local records, selectedUid, selectedIndex = {}, nil, 0
     local markerFolder, markersEnabled
+    local lastFieldSync, lastOwnedSync = -math.huge, -math.huge
+    local fieldSyncBusy, ownedSyncBusy = false, false
     local statusPrefix = "Eggs: "
 
     local function gameOnly()
@@ -34,6 +36,21 @@ do
     local function call(state, name, ...)
         if type(state[name]) ~= "function" then return false, nil end
         return pcall(state[name], ...)
+    end
+    -- Game modules use replicated snapshots; refresh them before reading.
+    local function syncSnapshot(state, kind, force)
+        local field = kind == "field"
+        local last = field and lastFieldSync or lastOwnedSync
+        local busy
+        if field then busy = fieldSyncBusy else busy = ownedSyncBusy end
+        local method = field and "SyncFieldEggs" or "SyncOwnedEggs"
+        if busy or type(state[method]) ~= "function" or (not force and os.clock() - last < 1.5) then return end
+        if field then fieldSyncBusy = true; lastFieldSync = os.clock()
+        else ownedSyncBusy = true; lastOwnedSync = os.clock() end
+        local ok = call(state, method)
+        if field then fieldSyncBusy = false else ownedSyncBusy = false end
+        if ok and alive then task.wait(0.2) end
+        return ok
     end
     local function clearMarkers()
         if markerFolder then markerFolder:Destroy(); markerFolder = nil end
@@ -78,6 +95,8 @@ do
     local function refresh(quiet)
         local state = module("EggState")
         if not state then clearMarkers(); records = {}; selectedUid = nil; selectedIndex = 0; return false end
+        syncSnapshot(state, "field", false)
+        if not alive then return false end
         local ok, snapshot = call(state, "ReadFieldEggs")
         if not ok or type(snapshot) ~= "table" then
             clearMarkers(); records = {}; selectedUid = nil; selectedIndex = 0
@@ -95,11 +114,13 @@ do
                 if typeof(frame) ~= "CFrame" then frame = egg.BottomCFrame end
                 if typeof(frame) == "CFrame" then
                     local slotKey
-                    if egg.AreaId ~= nil and egg.NestId ~= nil then
-                        slotKey = tostring(egg.AreaId) .. ":" .. tostring(egg.NestId)
-                    else
-                        local area, slot = egg.Uid:match("_([^_:]+):(Slot_%d+)$")
-                        if area and slot then slotKey = area .. ":" .. slot end
+                    if egg.Uid:match("^FirstAreaEgg_") then
+                        if egg.AreaId ~= nil and egg.NestId ~= nil then
+                            slotKey = tostring(egg.AreaId) .. ":" .. tostring(egg.NestId)
+                        else
+                            local area, slot = egg.Uid:match("_([^_:]+):(Slot_%d+)$")
+                            if area and slot then slotKey = area .. ":" .. slot end
+                        end
                     end
                     seen[egg.Uid] = true
                     found[#found + 1] = {
@@ -146,6 +167,27 @@ do
         return records[selectedIndex]
     end
     button("Scan field eggs", refresh)
+    local eggQuery = inputBox("Egg name or area")
+    local function selectMatching()
+        local query = eggQuery.Text:match("^%s*(.-)%s*$"):lower()
+        if query == "" then notify("Enter an egg name or area"); return false end
+        if not refresh() then return false end
+        for index, egg in ipairs(records) do
+            if egg.name:lower():find(query, 1, true) or egg.area:lower():find(query, 1, true) then
+                selectIndex(index)
+                return true
+            end
+        end
+        notify("No matching field egg found")
+        return false
+    end
+    button("Select nearest matching egg", selectMatching)
+    button("Go to nearest matching egg", function()
+        if selectMatching() then
+            local egg = selectedFresh()
+            if egg then teleport(egg.frame * CFrame.new(0, 3, 0)) end
+        end
+    end)
     button("Select nearest egg", function() if refresh() then selectIndex(1) end end)
     button("Select farthest egg", function() if refresh() then selectIndex(#records) end end)
     button("Select next egg", function() selectIndex(selectedIndex + 1) end)
@@ -175,42 +217,47 @@ do
         notify(ok and accepted == true and "Carry request accepted" or "Carry request was not confirmed")
     end)
     -- One request per activation: the server still decides whether it is allowed.
-    local autoElapsed, autoBusy = 0, false
+    local autoElapsed, autoBusy, autoGeneration = 0, false, 0
     toggle("Auto pick up nearby egg (once)", "autoEgg", function(enabled)
         if enabled and not gameOnly() then error("Open Steal An Egg") end
         autoElapsed = 0
+        autoGeneration = autoGeneration + 1
     end)
     connect(RunService.Heartbeat, function(dt)
         if not flags.autoEgg or autoBusy or not alive then return end
         autoElapsed = autoElapsed + (tonumber(dt) or 0)
         if autoElapsed < 2 then return end
         autoElapsed, autoBusy = 0, true
+        local generation = autoGeneration
         task.spawn(function()
             local ok, err = pcall(function()
-                if not alive or not flags.autoEgg then return end
+                if not alive or not flags.autoEgg or generation ~= autoGeneration then return end
                 if not refresh(true) then
-                    if alive and flags.autoEgg then setters.autoEgg(false); notify("Auto pickup stopped: egg data unavailable") end
+                    if alive and flags.autoEgg and generation == autoGeneration then setters.autoEgg(false); notify("Auto pickup stopped: egg data unavailable") end
                     return
                 end
+                if not alive or not flags.autoEgg or generation ~= autoGeneration then return end
                 local egg = records[1]
                 local _, _, root = characterParts()
                 if not egg or not root or (egg.frame.Position - root.Position).Magnitude > 10 then return end
                 local state = module("EggState")
                 if not state then
-                    if alive and flags.autoEgg then setters.autoEgg(false); notify("Auto pickup stopped: egg data unavailable") end
+                    if alive and flags.autoEgg and generation == autoGeneration then setters.autoEgg(false); notify("Auto pickup stopped: egg data unavailable") end
                     return
                 end
-                if not alive or not flags.autoEgg then return end
+                if not alive or not flags.autoEgg or generation ~= autoGeneration then return end
                 local called, accepted = call(state, "CarryFieldEgg", egg.uid, egg.slotKey)
-                if alive and flags.autoEgg then
+                if alive and flags.autoEgg and generation == autoGeneration then
                     setters.autoEgg(false)
                     notify(called and accepted == true and "Carry request accepted" or "Carry request was not confirmed")
                 end
             end)
             autoBusy = false
             if not ok and alive then
-                if flags.autoEgg then setters.autoEgg(false) end
-                notify("Auto pickup stopped: " .. tostring(err))
+                if generation == autoGeneration then
+                    if flags.autoEgg then setters.autoEgg(false) end
+                    notify("Auto pickup stopped: " .. tostring(err))
+                end
             end
         end)
     end)
@@ -223,19 +270,25 @@ do
     toggle("Egg markers (refresh manually)", "eggMarkers", function(enabled)
         if enabled and not gameOnly() then error("Open Steal An Egg") end
         markersEnabled = enabled
-        if enabled then refresh() else clearMarkers() end
+        if enabled then
+            if not refresh() then markersEnabled = false; clearMarkers(); error(localize("Egg data unavailable; try syncing")) end
+        else clearMarkers() end
     end)
 
     section("Egg tools")
     button("Refresh field data from game", function()
         local state = module("EggState")
         if not state then return end
-        local ok = call(state, "SyncFieldEggs")
-        if ok then refresh() else notify("Egg sync unavailable") end
+        if type(state.SyncFieldEggs) ~= "function" then notify("Egg sync unavailable"); return end
+        local synced = syncSnapshot(state, "field", true)
+        if not synced then notify("Egg sync unavailable"); return end
+        refresh()
     end)
     button("Show own egg counts", function()
         local state = module("EggState")
         if not state then return end
+        syncSnapshot(state, "owned", false)
+        if not alive then return end
         local ok, owned = call(state, "ReadOwnerEggs", player.UserId)
         if not ok or type(owned) ~= "table" then notify("Owned egg data unavailable"); return end
         local count, ready = 0, 0
@@ -251,6 +304,8 @@ do
     button("Hatch ready eggs (up to 25)", function()
         local state = module("EggState")
         if not state then return end
+        syncSnapshot(state, "owned", false)
+        if not alive then return end
         local ok, owned = call(state, "ReadOwnerEggs", player.UserId)
         if not ok or type(owned) ~= "table" then notify("Owned egg data unavailable"); return end
         local attempted, accepted = 0, 0
@@ -293,6 +348,8 @@ do
     local function refreshOwn()
         local eggs, plots = module("EggState"), module("PlotState")
         if not eggs or not plots then return false end
+        syncSnapshot(eggs, "owned", false)
+        if not alive then return false end
         local ok, data = call(eggs, "ReadOwnerEggs", player.UserId)
         local plotOk, plot = call(plots, "ResolvePlot")
         local center = plotOk and type(plot) == "table" and plot.CenterPoint

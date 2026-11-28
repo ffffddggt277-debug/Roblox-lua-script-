@@ -1,5 +1,10 @@
 -- Captions are translated separately from command names so saved commands stay stable.
 translations = {
+    ["Egg name or area"] = "Название яйца или зона",
+    ["Select nearest matching egg"] = "Выбрать ближайшее подходящее яйцо",
+    ["Go to nearest matching egg"] = "Переместиться к подходящему яйцу",
+    ["Enter an egg name or area"] = "Введите название яйца или зоны",
+    ["No matching field egg found"] = "Подходящее яйцо не найдено",
     ["Auto pickup stopped: egg data unavailable"] = "Автоподбор остановлен: данные яиц недоступны",
     ["Center menu"] = "Вернуть меню в центр",
     ["Menu centered"] = "Меню возвращено в центр",

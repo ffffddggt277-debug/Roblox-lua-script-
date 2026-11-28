@@ -155,15 +155,16 @@ local eggModule=child("ModuleScript", "EggState", client)
 local plotModule=child("ModuleScript", "PlotState", client)
 local field={Records={
     {Uid="egg_b", State="Slot", AreaId="Forest", NestId="Slot_2", BoundsCFrame=CFrame.new(30,0,0), AssetCategory="Blue"},
-    {Uid="egg_a", State="Dropped", AreaId="Forest", NestId="Slot_1", BottomCFrame=CFrame.new(10,0,0), AssetCategory="Red"},
+    {Uid="FirstAreaEgg_999_Forest:Slot_1", State="Dropped", AreaId="Forest", NestId="Slot_1", BottomCFrame=CFrame.new(10,0,0), AssetCategory="Red"},
     {Uid="ignored", State="Carried", BoundsCFrame=CFrame.new(1,0,0)},
     {Uid="bad", State="Slot", BoundsCFrame="bad"},
 }}
 local calls, ready={}, {owned1=true,owned2=false}
 local owned={owned1={Placement={LocalCFrame=CFrame.new(5,0,0)},AssetCategory="Pet"},owned2={Placement={LocalCFrame=CFrame.new(10,0,0)}}}
 eggModule.module={
-    ReadFieldEggs=function() return field end,
+    ReadFieldEggs=function() if not calls.sync then return {Records={}} end return field end,
     SyncFieldEggs=function() calls.sync=(calls.sync or 0)+1 end,
+    SyncOwnedEggs=function() calls.ownedSync=(calls.ownedSync or 0)+1 end,
     CarryFieldEgg=function(uid,slot) calls.carry={uid,slot}; return true end,
     DropFieldEgg=function(reason) calls.drop=reason; return true end,
     ReadOwnerEggs=function(owner) assert(owner==123); return owned end,
@@ -188,16 +189,31 @@ local function click(text) findText(text).MouseButton1Click:Fire() end
 local function statusHas(text)
     assert(named("Status").Text:find(text,1,true), "Unexpected status: "..tostring(named("Status").Text))
 end
+local function box(placeholder)
+    for _, obj in ipairs(playerGui:GetDescendants()) do
+        if obj:IsA("TextBox") and obj.PlaceholderText==placeholder then return obj end
+    end
+    error("Missing input: "..placeholder)
+end
 assert(named("StealAnEggHub") and named("EggsPage").Visible)
+assert(named("BrandSubtitle").Text == "Яйца  /  Яйца")
 assert(findText("Найти яйца"))
 click("English language")
+assert(named("BrandSubtitle").Text == "Eggs  /  Eggs")
 assert(findText("Scan field eggs"))
 click("Scan field eggs"); statusHas("2 (up to")
+box("Egg name or area").Text="Blue"
+click("Select nearest matching egg"); statusHas("Blue")
+click("Go to nearest matching egg"); assert(character.pivot.Position.X==30)
+box("Egg name or area").Text="missing"
+click("Select nearest matching egg"); statusHas("No matching field egg found")
+box("Egg name or area").Text=""
+click("Select nearest matching egg"); statusHas("Enter an egg name or area")
 click("Select nearest egg"); statusHas("Red")
 click("Teleport near selected egg"); assert(character.pivot.Position.X==10 and character.pivot.Position.Y==3)
-click("Request selected egg"); assert(calls.carry[1]=="egg_a" and calls.carry[2]=="Forest:Slot_1")
+click("Request selected egg"); assert(calls.carry[1]=="FirstAreaEgg_999_Forest:Slot_1" and calls.carry[2]=="Forest:Slot_1")
 click("Select farthest egg"); statusHas("Blue")
-click("Request selected egg"); assert(calls.carry[1]=="egg_b" and calls.carry[2]=="Forest:Slot_2")
+click("Request selected egg"); assert(calls.carry[1]=="egg_b" and calls.carry[2]==nil)
 click("Egg markers (refresh manually): OFF"); local marker=assert(world:FindFirstChild("StealAnEggHubMarkers")); assert(#marker:GetChildren()==2)
 field.Records[1].State="Carried"
 click("Request selected egg"); assert(calls.carry[1]=="egg_b"); statusHas("Selected egg is no longer available")
@@ -212,12 +228,25 @@ root.Position=Vector3.new(0,0,0)
 run.Heartbeat:Fire(3); assert(calls.carry==nil)
 click("Auto pick up nearby egg (once): OFF")
 run.Heartbeat:Fire(1); assert(calls.carry==nil)
-run.Heartbeat:Fire(1); assert(calls.carry and calls.carry[1]=="egg_a")
+run.Heartbeat:Fire(1); assert(calls.carry and calls.carry[1]=="FirstAreaEgg_999_Forest:Slot_1")
 assert(findText("Auto pick up nearby egg (once): OFF"))
 calls.carry=nil; run.Heartbeat:Fire(10); assert(calls.carry==nil)
+-- A queued old activation must not act after the user turns it off and on.
+local originalSpawn, queued = task.spawn, {}
+task.spawn=function(fn) table.insert(queued,fn) end
+click("Auto pick up nearby egg (once): OFF"); run.Heartbeat:Fire(2); assert(#queued==1)
+click("Auto pick up nearby egg (once): ON"); click("Auto pick up nearby egg (once): OFF")
+queued[1](); assert(calls.carry==nil)
+run.Heartbeat:Fire(2); assert(#queued==2); queued[2](); assert(calls.carry and calls.carry[1]=="FirstAreaEgg_999_Forest:Slot_1")
+task.spawn=originalSpawn
 click("Request drop carried egg"); assert(calls.drop=="PlayerRequest")
-click("Refresh field data from game"); assert(calls.sync==1)
-click("Show own egg counts"); statusHas("Owned eggs: 2")
+local syncBefore = calls.sync
+click("Refresh field data from game"); assert(calls.sync==syncBefore+1)
+local originalSync=eggModule.module.SyncFieldEggs
+eggModule.module.SyncFieldEggs=function() error("sync failed") end
+click("Refresh field data from game"); statusHas("Egg sync unavailable")
+eggModule.module.SyncFieldEggs=originalSync
+click("Show own egg counts"); statusHas("Owned eggs: 2"); assert(calls.ownedSync==1)
 click("Scan placed eggs"); statusHas("Placed eggs: 2")
 click("Select nearest owned egg"); statusHas("Ready to hatch")
 click("Go to selected owned egg"); assert(character.pivot.Position.X==105 and character.pivot.Position.Y==3)
@@ -232,6 +261,8 @@ click("Scan placed eggs"); statusHas("Own eggs or base are unavailable")
 eggModule.module.CarryFieldEgg=function() return false end
 click("Select nearest egg"); click("Request selected egg"); statusHas("Carry request was not confirmed")
 eggModule.reject=true; click("Scan field eggs"); statusHas("Could not load game module")
+click("Egg markers (refresh manually): OFF"); assert(findText("Egg markers (refresh manually): OFF"))
+assert(not world:FindFirstChild("StealAnEggHubMarkers"))
 click("Auto pick up nearby egg (once): OFF"); run.Heartbeat:Fire(2)
 statusHas("Auto pickup stopped: egg data unavailable"); assert(findText("Auto pick up nearby egg (once): OFF"))
 eggModule.reject=false
@@ -243,12 +274,6 @@ click("Noclip: OFF"); run.Stepped:Fire(); assert(root.CanCollide==false)
 click("Noclip: ON"); assert(root.CanCollide==true)
 local favorite=findText("Noclip: OFF").Parent:FindFirstChild("FavoriteToggle")
 favorite.MouseButton1Click:Fire(); named("FavoritesShortcut").MouseButton1Click:Fire(); assert(named("FavoritesPage").Visible)
-local function box(placeholder)
-    for _, obj in ipairs(playerGui:GetDescendants()) do
-        if obj:IsA("TextBox") and obj.PlaceholderText==placeholder then return obj end
-    end
-    error("Missing input: "..placeholder)
-end
 box("Profile name").Text="egg-settings"
 click("Save profile"); assert(storedText=="serialized")
 click("Load profile"); statusHas("Profile loaded: egg-settings")
@@ -256,7 +281,13 @@ click("Delete profile"); statusHas("Profile deleted: egg-settings")
 named("SearchShortcut").MouseButton1Click:Fire(); assert(named("SearchPage").Visible)
 box("Search action or section").Text="selected egg"; click("Search hub actions"); assert(named("SearchResult"))
 click("Clear search results")
-click("Center menu"); assert(named("Panel").Position.X.Scale==0.5)
+local panel = named("Panel"); local header = named("Header")
+world.CurrentCamera.ViewportSize=Vector2.new(400,300); panel.AbsoluteSize=Vector2.new(300,200)
+local drag={UserInputType="Touch",Position=Vector3.new(0,0,0)}
+header.InputBegan:Fire(drag); header.InputChanged:Fire(drag)
+drag.Position=Vector3.new(-10000,-10000,0); input.InputChanged:Fire(drag); input.InputEnded:Fire(drag)
+assert(panel.Position.X.Offset==-102 and panel.Position.Y.Offset==100)
+click("Center menu"); assert(panel.Position.X.Scale==0.5)
 named("Group_Eggs").MouseButton1Click:Fire(); assert(named("EggsPage").Visible)
 click("–"); assert(not named("EggsPage").Visible)
 click("+"); assert(named("EggsPage").Visible)

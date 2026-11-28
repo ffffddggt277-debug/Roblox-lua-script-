@@ -16,6 +16,7 @@ end
 local connections, espConnections, espPlayerConnections, highlights = {}, {}, {}, {}
 local extensionCleanups = {}
 local translations, language, captions = {}, "en", {}
+local updateBreadcrumb
 local function localize(text)
     return language == "ru" and (translations[text] or text) or text
 end
@@ -33,6 +34,7 @@ end
 local function setLanguage(value)
     language = value
     for _, binding in ipairs(captions) do refreshCaption(binding) end
+    if updateBreadcrumb then updateBreadcrumb() end
 end
 local flags = {speed = false, jump = false, fly = false, noclip = false, infiniteJump = false, esp = false, bright = false, antiAfk = false, spectate = false, localInvisible = false}
 local values = {speed = 32, jump = 75, fly = 50}
@@ -203,17 +205,18 @@ local function make(class, props, parent)
     instance.Parent = parent
     return instance
 end
-local panel = make("Frame", {Name = "Panel", Size = UDim2.new(0.9, 0, 0.85, 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = Color3.fromRGB(17, 18, 28), BorderSizePixel = 0}, gui)
+local panel = make("Frame", {Name = "Panel", Size = UDim2.new(0.9, 0, 0.85, 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = Color3.fromRGB(14, 18, 30), BorderSizePixel = 0}, gui)
 make("UISizeConstraint", {MaxSize = Vector2.new(560, 600)}, panel)
 make("UICorner", {CornerRadius = UDim.new(0, 12)}, panel)
-make("UIStroke", {Color = Color3.fromRGB(83, 74, 121), Thickness = 1}, panel)
-local header = make("TextLabel", {Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Color3.fromRGB(28, 28, 43), Text = "", TextColor3 = Color3.new(1, 1, 1), TextSize = 18, Font = Enum.Font.GothamBold, Active = true}, panel)
+make("UIStroke", {Color = Color3.fromRGB(80, 105, 142), Thickness = 1.2}, panel)
+local header = make("TextLabel", {Name = "Header", Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Color3.fromRGB(24, 32, 51), Text = "", TextColor3 = Color3.new(1, 1, 1), TextSize = 18, Font = Enum.Font.GothamBold, Active = true}, panel)
 make("UICorner", {CornerRadius = UDim.new(0, 12)}, header)
 make("TextLabel", {Name = "BrandTitle", Size = UDim2.new(1, -170, 0, 25), Position = UDim2.new(0, 12, 0, 5), BackgroundTransparency = 1, Text = "STEAL AN EGG", TextColor3 = Color3.fromRGB(247, 244, 255), TextSize = 16, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold}, header)
-make("TextLabel", {Name = "BrandSubtitle", Size = UDim2.new(1, -170, 0, 15), Position = UDim2.new(0, 12, 0, 29), BackgroundTransparency = 1, Text = "EGGS  •  CONTROL PANEL", TextColor3 = Color3.fromRGB(166, 154, 200), TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.Gotham}, header)
+local brandSubtitle = make("TextLabel", {Name = "BrandSubtitle", Size = UDim2.new(1, -170, 0, 15), Position = UDim2.new(0, 12, 0, 29), BackgroundTransparency = 1, Text = "EGGS  /  CONTROL CENTER", TextColor3 = Color3.fromRGB(166, 154, 200), TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.Gotham}, header)
 local close = make("TextButton", {Size = UDim2.new(0, 36, 0, 34), Position = UDim2.new(1, -40, 0, 7), BackgroundColor3 = Color3.fromRGB(130, 52, 58), Text = "X", TextColor3 = Color3.new(1, 1, 1), TextSize = 18}, header)
 make("UICorner", {CornerRadius = UDim.new(0, 6)}, close)
-status = make("TextLabel", {Name = "Status", Size = UDim2.new(1, -16, 0, 32), Position = UDim2.new(0, 8, 1, -36), BackgroundTransparency = 1, Text = "Ready", TextColor3 = Color3.fromRGB(170, 210, 255), TextSize = 13, TextWrapped = true, Font = Enum.Font.Gotham}, panel)
+status = make("TextLabel", {Name = "Status", Size = UDim2.new(1, -16, 0, 32), Position = UDim2.new(0, 8, 1, -36), BackgroundColor3 = Color3.fromRGB(25, 36, 53), BackgroundTransparency = 0.05, Text = "Ready", TextColor3 = Color3.fromRGB(194, 224, 255), TextSize = 13, TextWrapped = true, Font = Enum.Font.Gotham}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 7)}, status)
 local groupsBar = make("ScrollingFrame", {Name = "Groups", Size = UDim2.new(1, -16, 0, 34), Position = UDim2.new(0, 8, 0, 53), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.X}, panel)
 local groupsLayout = make("UIListLayout", {Padding = UDim.new(0, 5), FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder}, groupsBar)
 connect(groupsLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function() groupsBar.CanvasSize = UDim2.new(0, groupsLayout.AbsoluteContentSize.X + 8, 0, 0) end)
@@ -264,7 +267,18 @@ connect(UserInputService.InputEnded, function(input) if input == activeDragInput
 connect(UserInputService.InputChanged, function(input)
     if dragging and input == dragInput then
         local delta = input.Position - dragStart
-        panel.Position = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X, startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
+        local camera = Workspace.CurrentCamera
+        local view, size = camera and camera.ViewportSize, panel.AbsoluteSize
+        if view and size and view.X > 0 and view.Y > 0 then
+            -- Keep the header reachable even if dragged to the edge on a phone.
+            local x = startPosition.X.Scale * view.X + startPosition.X.Offset + delta.X
+            local y = startPosition.Y.Scale * view.Y + startPosition.Y.Offset + delta.Y
+            x = math.max(48 - size.X / 2, math.min(view.X + size.X / 2 - 48, x))
+            y = math.max(size.Y / 2, math.min(view.Y + size.Y / 2 - 48, y))
+            panel.Position = UDim2.new(0, x, 0, y)
+        else
+            panel.Position = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X, startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
+        end
     end
 end)
 local order, tabOrder = 0, 0
@@ -291,13 +305,13 @@ local toggleVisuals = {}
 local function refreshTheme()
     local theme = themes[themeName]
     for i, page in ipairs(pages) do
-        tabButtons[i].BackgroundColor3 = page == activePage and theme.accent or Color3.fromRGB(40, 39, 58)
+        tabButtons[i].BackgroundColor3 = page == activePage and theme.accent or Color3.fromRGB(31, 42, 62)
     end
     for name, group in pairs(groups) do
-        group.button.BackgroundColor3 = name == activeGroup and theme.accent or Color3.fromRGB(40, 39, 58)
+        group.button.BackgroundColor3 = name == activeGroup and theme.accent or Color3.fromRGB(31, 42, 62)
     end
     for key, control in pairs(toggleVisuals) do
-        control.BackgroundColor3 = flags[key] and theme.toggle or Color3.fromRGB(40, 39, 58)
+        control.BackgroundColor3 = flags[key] and theme.toggle or Color3.fromRGB(31, 42, 62)
     end
 end
 local function setTheme(name)
@@ -306,12 +320,19 @@ local function setTheme(name)
     refreshTheme()
     return true
 end
+updateBreadcrumb = function()
+    if activePage and activeGroup then
+        local sectionName = activePage.Name:gsub("Page$", "")
+        brandSubtitle.Text = localize(activeGroup) .. "  /  " .. localize(sectionName)
+    end
+end
 local function showPage(page, category)
     if activeGroup ~= category then
         if activeGroup then groups[activeGroup].scrollPosition = tabs.CanvasPosition end
         tabs.CanvasPosition = groups[category].scrollPosition or Vector2.new(0, 0)
     end
     activePage, activeGroup = page, category
+    updateBreadcrumb()
     for i, other in ipairs(pages) do
         other.Visible = other == page and not minimized
         tabButtons[i].Visible = pageGroups[i] == category
@@ -327,8 +348,9 @@ local function section(text)
     if not group then
         local count = 0
         for _ in pairs(groups) do count = count + 1 end
-        local groupButton = make("TextButton", {Name = "Group_" .. category, LayoutOrder = categoryOrder[category] or count + 1, Size = UDim2.new(0, 95, 0, 29), BackgroundColor3 = Color3.fromRGB(40, 39, 58), Text = category, TextColor3 = Color3.new(1, 1, 1), TextSize = 13, Font = Enum.Font.GothamBold}, groupsBar)
-        make("UICorner", {CornerRadius = UDim.new(0, 5)}, groupButton)
+        local groupButton = make("TextButton", {Name = "Group_" .. category, LayoutOrder = categoryOrder[category] or count + 1, Size = UDim2.new(0, 104, 0, 31), BackgroundColor3 = Color3.fromRGB(31, 42, 62), Text = category, TextColor3 = Color3.new(1, 1, 1), TextSize = 13, TextScaled = true, Font = Enum.Font.GothamBold}, groupsBar)
+        make("UICorner", {CornerRadius = UDim.new(0, 7)}, groupButton)
+        make("UITextSizeConstraint", {MinTextSize = 10, MaxTextSize = 13}, groupButton)
         bindCaption(groupButton, "Text", category)
         group = {button = groupButton}
         groups[category] = group
@@ -356,10 +378,12 @@ end
 local function button(label, callback, suffix)
     order = order + 1
     local pinnable = activeSection ~= "Favorites" and label ~= "Unload hub" and not label:find("Hold to fly", 1, true) and not label:find("Hold car flight", 1, true)
-    local row = make("Frame", {LayoutOrder = order, Size = UDim2.new(1, -6, 0, 44), BackgroundColor3 = Color3.fromRGB(40, 39, 58), BorderSizePixel = 0}, scroll)
+    local row = make("Frame", {LayoutOrder = order, Size = UDim2.new(1, -6, 0, 48), BackgroundColor3 = Color3.fromRGB(27, 37, 55), BorderSizePixel = 0}, scroll)
     make("UICorner", {CornerRadius = UDim.new(0, 8)}, row)
-    local b = make("TextButton", {Size = UDim2.new(1, pinnable and -40 or 0, 1, 0), BackgroundColor3 = Color3.fromRGB(40, 39, 58), Text = label, TextColor3 = Color3.new(1, 1, 1), TextSize = 14, TextWrapped = true, TextScaled = true, Font = Enum.Font.Gotham}, row)
+    make("UIStroke", {Color = Color3.fromRGB(47, 62, 85), Thickness = 1}, row)
+    local b = make("TextButton", {Size = UDim2.new(1, pinnable and -40 or 0, 1, 0), BackgroundColor3 = Color3.fromRGB(27, 37, 55), Text = label, TextColor3 = Color3.new(1, 1, 1), TextSize = 14, TextWrapped = true, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.Gotham}, row)
     make("UICorner", {CornerRadius = UDim.new(0, 8)}, b)
+    make("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 6)}, b)
     make("UITextSizeConstraint", {MinTextSize = 10, MaxTextSize = 14}, b)
     bindCaption(b, "Text", label, suffix)
     local entry = {label = label, section = activeSection, callback = callback, object = b}
@@ -383,8 +407,9 @@ local function button(label, callback, suffix)
 end
 local function inputBox(placeholder, text)
     order = order + 1
-    local box = make("TextBox", {LayoutOrder = order, Size = UDim2.new(1, -6, 0, 32), BackgroundColor3 = Color3.fromRGB(32, 32, 47), Text = text or "", PlaceholderText = placeholder, TextColor3 = Color3.new(1, 1, 1), PlaceholderColor3 = Color3.fromRGB(170, 175, 185), TextSize = 14, ClearTextOnFocus = false, Font = Enum.Font.Gotham}, scroll)
-    make("UICorner", {CornerRadius = UDim.new(0, 5)}, box)
+    local box = make("TextBox", {LayoutOrder = order, Size = UDim2.new(1, -6, 0, 42), BackgroundColor3 = Color3.fromRGB(21, 30, 46), Text = text or "", PlaceholderText = placeholder, TextColor3 = Color3.new(1, 1, 1), PlaceholderColor3 = Color3.fromRGB(170, 175, 185), TextSize = 14, ClearTextOnFocus = false, Font = Enum.Font.Gotham}, scroll)
+    make("UICorner", {CornerRadius = UDim.new(0, 7)}, box)
+    make("UIStroke", {Color = Color3.fromRGB(61, 79, 105), Thickness = 1}, box)
     bindCaption(box, "PlaceholderText", placeholder)
     return box
 end
@@ -400,7 +425,7 @@ local function toggle(label, key, change)
             if not ok then flags[key] = old; error(err) end
         end
         b.Text = localize(label) .. (flags[key] and ": ON" or ": OFF")
-        b.BackgroundColor3 = flags[key] and themes[themeName].toggle or Color3.fromRGB(40, 39, 58)
+        b.BackgroundColor3 = flags[key] and themes[themeName].toggle or Color3.fromRGB(31, 42, 62)
         notify(b.Text)
         if refreshFavorites then refreshFavorites() end
     end
