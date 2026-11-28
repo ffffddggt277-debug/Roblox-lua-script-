@@ -82,6 +82,15 @@ function methods:GetPropertyChangedSignal() return signal() end
 function methods:Destroy() self.Parent=nil; self.destroyed=true end
 function methods:PivotTo(target) self.pivot=target end
 function methods:ChangeState(state) self.state=state end
+function methods:GetStateEnabled(state)
+    self.stateEnabled=self.stateEnabled or {}
+    if self.stateEnabled[state]==nil then return true end
+    return self.stateEnabled[state]
+end
+function methods:SetStateEnabled(state, enabled)
+    self.stateEnabled=self.stateEnabled or {}
+    self.stateEnabled[state]=enabled
+end
 function methods:EquipTool(tool) self.equipped=tool end
 function methods:UnequipTools() self.equipped=nil end
 function methods:GetAttribute() return nil end
@@ -114,7 +123,7 @@ local players={LocalPlayer=localPlayer, PlayerAdded=signal(), PlayerRemoving=sig
 local run={Stepped=signal(), Heartbeat=signal()}
 local input={InputBegan=signal(), InputChanged=signal(), InputEnded=signal(), JumpRequest=signal(), GetFocusedTextBox=function() return nil end}
 local lighting=child("Lighting","Lighting"); lighting.Brightness=1; lighting.ClockTime=9; lighting.FogEnd=100; lighting.GlobalShadows=true; lighting.Ambient=Color3.new(0,0,0)
-local world=child("Workspace","Workspace"); world.Gravity=196.2; world.CurrentCamera={CameraSubject=humanoid,FieldOfView=70}
+local world=child("Workspace","Workspace"); world.DescendantAdded=signal(); world.Gravity=196.2; world.CurrentCamera={CameraSubject=humanoid,FieldOfView=70,CFrame={LookVector=Vector3.new(0,0,-1)}}
 local storage=child("ReplicatedStorage","ReplicatedStorage")
 local remotes=child("Folder","RE",storage)
 local toolRemote=child("RemoteFunction","1Too1l",remotes)
@@ -187,12 +196,23 @@ box("Поиск функции или раздела").Text="ТРАНСПОРТ"
 assert(named("SearchResult"))
 click("Очистить результаты поиска")
 click("English language"); assert(findText("Set walk speed"))
+local favoriteStar=findText("Noclip: OFF").Parent:FindFirstChild("FavoriteToggle")
+assert(favoriteStar); favoriteStar.MouseButton1Click:Fire(); assert(favoriteStar.Text=="★")
+named("FavoritesShortcut").MouseButton1Click:Fire(); assert(named("FavoritesPage").Visible and named("FavoriteAction"))
+named("FavoriteAction").MouseButton1Click:Fire(); tick(); assert(findText("Noclip: ON") and not root.CanCollide)
+named("FavoriteAction").MouseButton1Click:Fire(); tick(); assert(findText("Noclip: OFF") and root.CanCollide)
+click("Clear favorites"); assert(favoriteStar.Text=="☆" and named("FavoritesHint").Visible)
+click("–"); assert(not named("FavoritesPage").Visible)
+named("SearchShortcut").MouseButton1Click:Fire(); assert(named("SearchPage").Visible)
 box("Search action or section").Text="noclip"; click("Search hub actions"); named("SearchResult").MouseButton1Click:Fire(); tick(); assert(root.CanCollide==false)
 click("Noclip: ON"); assert(root.CanCollide==true); click("Clear search results")
 click("Set walk speed"); tick(); assert(humanoid.WalkSpeed==32)
 click("Enforce speed: ON"); assert(humanoid.WalkSpeed==16)
 humanoid.WalkSpeed=22
 click("Enforce speed: OFF"); tick(); assert(humanoid.WalkSpeed==32)
+click("Accent: blue"); assert(findText("Enforce speed: ON").BackgroundColor3[1]==39)
+click("Accent: green"); assert(findText("Enforce speed: ON").BackgroundColor3[1]==32)
+click("Accent: blue")
 click("Set jump power"); tick(); assert(humanoid.JumpPower==75 and humanoid.UseJumpPower)
 click("Noclip: OFF"); tick(); assert(root.CanCollide==false)
 click("Noclip: ON"); assert(root.CanCollide==true)
@@ -207,8 +227,10 @@ click("Hide avatar locally: ON"); assert(root.LocalTransparencyModifier==0)
 click("Fullbright: OFF"); assert(lighting.Brightness==3)
 click("Fullbright: ON"); assert(lighting.Brightness==1 and lighting.FogEnd==100)
 click("Fly (Space / Ctrl): OFF"); tick(); assert(humanoid.PlatformStand==true and root:FindFirstChild("BrookhavenHubFly"))
+local flyTouch={UserInputType="Touch"}; findText("Hold to fly UP").InputBegan:Fire(flyTouch); tick(); assert(root:FindFirstChild("BrookhavenHubFly").Velocity.Y>0)
+input.InputEnded:Fire(flyTouch); tick(); assert(root:FindFirstChild("BrookhavenHubFly").Velocity.Y==0)
 click("Fly (Space / Ctrl): ON"); assert(humanoid.PlatformStand==false and not root:FindFirstChild("BrookhavenHubFly"))
-local seat=child("VehicleSeat","Seat"); seat.Position=Vector3.new(0,0,0); seat.MaxSpeed=40; seat.ThrottleFloat=1; seat.CFrame={LookVector=Vector3.new(0,0,-1)}; seat.AssemblyLinearVelocity=Vector3.new(0,0,0)
+local seat=child("VehicleSeat","Seat"); seat.Position=Vector3.new(0,0,0); seat.MaxSpeed=40; seat.ThrottleFloat=1; seat.SteerFloat=0; seat.CFrame={LookVector=Vector3.new(0,0,-1)}; seat.AssemblyLinearVelocity=Vector3.new(0,0,0)
 humanoid.SeatPart=seat
 click("Set vehicle speed"); tick(); assert(seat.MaxSpeed==80)
 click("Vehicle configuration speed: OFF"); assert(findText("Vehicle configuration speed: OFF"))
@@ -222,7 +244,13 @@ configSpeed.Value=10; tick(); assert(configSpeed.Value==80)
 click("Restore tracked properties"); tick(); assert(configSpeed.Value==50)
 click("Vehicle configuration speed: OFF"); tick(); assert(configSpeed.Value==80)
 click("Nitro while accelerating: OFF"); tick(); assert(seat.AssemblyLinearVelocity.Z<0)
-humanoid.SeatPart=nil; tick(); assert(seat.MaxSpeed==40 and configSpeed.Value==50)
+click("Fly current car: OFF"); assert(findText("Nitro while accelerating: OFF")); tick(); assert(seat.AssemblyLinearVelocity.Z==-60)
+local carTouch={UserInputType="Touch"}; findText("Hold car flight UP").InputBegan:Fire(carTouch); tick(); assert(seat.AssemblyLinearVelocity.Y>0)
+input.InputEnded:Fire(carTouch); tick(); assert(seat.AssemblyLinearVelocity.Y==0)
+click("Fly (Space / Ctrl): OFF"); assert(findText("Fly current car: OFF")); click("Fly (Space / Ctrl): ON")
+click("Fly current car: OFF"); click("Nitro while accelerating: OFF"); assert(findText("Fly current car: OFF")); tick()
+click("Fly current car: OFF"); humanoid.SeatPart=nil; tick(); assert(seat.MaxSpeed==40 and configSpeed.Value==50 and findText("Fly current car: OFF"))
+click("Fly current car: OFF"); assert(findText("Fly current car: OFF"))
 click("Vehicle configuration speed: ON"); assert(configSpeed.Value==50)
 local vehicles=child("Folder","Vehicles",world)
 local ownCar=child("Model","LocalCar",vehicles)
@@ -271,6 +299,11 @@ local backpack=localPlayer:FindFirstChildOfClass("Backpack")
 local boom=child("Tool","Boombox",backpack)
 click("Equip owned boombox"); assert(humanoid.equipped==boom)
 click("Save position"); click("Return to saved position"); assert(character.pivot==root.CFrame)
+box("Coordinates: X, Y, Z").Text="10, 0, 0"; click("Teleport to coordinates"); assert(character.pivot.Position.X==10)
+click("Previous travel position"); assert(character.pivot==root.CFrame)
+click("Next travel position"); assert(character.pivot.Position.X==10)
+click("Previous travel position"); box("Coordinates: X, Y, Z").Text="20, 0, 0"; click("Teleport to coordinates")
+click("Next travel position"); assert(character.pivot.Position.X==20); click("Clear travel history")
 box("help, speed 50, fly, tp name ...").Text="speed 90"; click("Run command"); tick(); assert(humanoid.WalkSpeed==90)
 named("Group_Pranks").MouseButton1Click:Fire(); assert(named("TrollPage").Visible)
 box("Troll target username").Text="missing"; click("Follow target: OFF"); assert(findText("Follow target: OFF")); humanoid.Sit=false; click("Sit beside target"); assert(humanoid.Sit==false)
@@ -310,6 +343,17 @@ local foundLabel=false
 for _, obj in ipairs(playerGui:GetDescendants()) do if obj.Name=="BrookhavenNameESP" then foundLabel=true end end
 assert(not foundLabel)
 click("Player names and distance: ON")
+humanoid:SetStateEnabled("FallingDown",false); humanoid.Sit=true
+click("Prevent sitting locally: OFF"); click("Prevent ragdoll locally: OFF"); tick()
+assert(not humanoid:GetStateEnabled("Seated") and not humanoid:GetStateEnabled("Ragdoll") and not humanoid.Sit)
+click("Limit excessive character velocity: OFF"); root.AssemblyLinearVelocity=Vector3.new(200,0,0); tick(); assert(root.AssemblyLinearVelocity.Magnitude==0)
+click("Restore character protections"); assert(humanoid:GetStateEnabled("Seated") and humanoid:GetStateEnabled("Ragdoll") and not humanoid:GetStateEnabled("FallingDown"))
+local particle=child("ParticleEmitter","Particle",world); particle.Enabled=true
+local decal=child("Decal","WallDecal",world); decal.Transparency=0.25
+click("Hide local particles: OFF"); click("Hide local decals: OFF"); assert(particle.Enabled==false and decal.Transparency==1)
+local newParticle=child("Trail","Trail",world); newParticle.Enabled=true; world.DescendantAdded:Fire(newParticle); assert(newParticle.Enabled==false)
+click("Restore tracked properties"); assert(particle.Enabled==true and newParticle.Enabled==true and decal.Transparency==0.25)
+local afterParticle=child("Beam","Beam",world); afterParticle.Enabled=true; world.DescendantAdded:Fire(afterParticle); assert(afterParticle.Enabled==true)
 box("Hip height (-5 to 20)").Text="4"; click("Set hip height"); assert(humanoid.HipHeight==4)
 click("Restore movement properties"); assert(humanoid.HipHeight==2)
 box("Local gravity (0-500)").Text="50"; click("Set local gravity"); assert(world.Gravity==50)
@@ -340,9 +384,19 @@ end
 assert(rejected); toolRemote.reject=false
 box("Local audio asset ID").Text="1234"; click("Play local audio")
 assert(named("BrookhavenHubLocalAudio").SoundId=="rbxassetid://1234")
+local speedStar=findText("Enforce speed: ON").Parent:FindFirstChild("FavoriteToggle")
+speedStar.MouseButton1Click:Fire(); assert(speedStar.Text=="★")
 box("Profile name").Text="test"; click("Save profile"); assert(storedText=="serialized")
+speedStar.MouseButton1Click:Fire(); assert(speedStar.Text=="☆"); click("Accent: green")
 box("help, speed 50, fly, tp name ...").Text="speed 75"; click("Run command"); tick(); assert(humanoid.WalkSpeed==75)
-click("Load profile"); tick(); assert(humanoid.WalkSpeed==90)
+click("Load profile"); tick(); assert(humanoid.WalkSpeed==90 and speedStar.Text=="★" and findText("Enforce speed: ON").BackgroundColor3[1]==39)
+storedData.profiles.legacy=clone(storedData.profiles.test); storedData.profiles.legacy.favorites=nil; storedData.profiles.legacy.theme=nil
+box("Profile name").Text="legacy"; click("Load profile"); assert(speedStar.Text=="★")
+storedData.profiles.legacy.favorites="invalid"; box("help, speed 50, fly, tp name ...").Text="speed 70"; click("Run command"); tick()
+click("Load profile"); tick(); assert(humanoid.WalkSpeed==70 and speedStar.Text=="★")
+storedData.profiles.legacy.favorites={unexpected="invalid"}; click("Load profile"); tick(); assert(humanoid.WalkSpeed==70 and speedStar.Text=="★")
+storedData.profiles.legacy.favorites=nil; storedData.profiles.legacy.theme="invalid"; click("Load profile"); tick(); assert(humanoid.WalkSpeed==70)
+box("Profile name").Text="test"; click("Load profile"); tick(); assert(humanoid.WalkSpeed==90)
 storedText="malformed"; click("Save profile"); assert(storedText=="malformed")
 local originalIsFile=isfile; isfile=nil; click("List profiles"); assert(storedText=="malformed"); isfile=originalIsFile
 storedText="serialized"; click("Delete profile"); assert(storedText=="serialized")
@@ -352,7 +406,8 @@ box("Local gravity (0-500)").Text="50"; click("Set local gravity"); assert(world
 box("Effect brightness (-1 to 1)").Text="0.5"; click("Set effect brightness"); assert(lighting:FindFirstChild("BrookhavenHubColor"))
 click("Apply Brookhaven car speed and turbo"); assert(maxSpeed.Value==80 and carTurbo.Value=="50")
 click("Spin your character"); assert(root.AssemblyAngularVelocity.Y==12)
-click("Unload hub"); assert(root.AssemblyAngularVelocity.Magnitude==0); assert(maxSpeed.Value==40 and carTurbo.Value=="20"); assert(not playerGui:FindFirstChild("BrookhavenHub")); assert(humanoid.WalkSpeed==22 and humanoid.JumpPower==50 and humanoid.UseJumpPower==false and lighting.Brightness==1 and lighting.ClockTime==9 and world.Gravity==196.2 and not lighting:FindFirstChild("BrookhavenHubColor"))
+click("Hide local particles: OFF"); assert(particle.Enabled==false)
+click("Unload hub"); assert(particle.Enabled==true); assert(root.AssemblyAngularVelocity.Magnitude==0); assert(maxSpeed.Value==40 and carTurbo.Value=="20"); assert(not playerGui:FindFirstChild("BrookhavenHub")); assert(humanoid.WalkSpeed==22 and humanoid.JumpPower==50 and humanoid.UseJumpPower==false and lighting.Brightness==1 and lighting.ClockTime==9 and world.Gravity==196.2 and not lighting:FindFirstChild("BrookhavenHubColor"))
 tick(); assert(humanoid.WalkSpeed==22)
 chunk(); assert(playerGui:FindFirstChild("BrookhavenHub")); click("English language")
 click("Set walk speed"); tick(); assert(humanoid.WalkSpeed==32)

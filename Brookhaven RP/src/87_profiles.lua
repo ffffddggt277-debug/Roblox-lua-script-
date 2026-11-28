@@ -85,7 +85,13 @@ do
     end
 
     local function collectProfile()
-        local result = {values = {}, waypoints = {}, language = language}
+        local result = {values = {}, waypoints = {}, language = language, theme = themeName, favorites = {}}
+        for _, entry in ipairs(actionIndex) do
+            if favorites[entry] then
+                table.insert(result.favorites, {section = entry.section, label = entry.label})
+                if #result.favorites > 250 then return nil end
+            end
+        end
         for key, range in pairs(ranges) do
             if not validNumber(values[key], range[1], range[2]) then return nil end
             result.values[key] = values[key]
@@ -109,6 +115,25 @@ do
         if type(profile) ~= "table" or type(profile.values) ~= "table" or type(profile.waypoints) ~= "table" then return nil end
         if profile.language ~= "en" and profile.language ~= "ru" then return nil end
         local validated = {values = {}, waypoints = {}, language = profile.language}
+        if profile.theme ~= nil then
+            if type(profile.theme) ~= "string" or not themes[profile.theme] then return nil end
+            validated.theme = profile.theme
+        end
+        if profile.favorites ~= nil then
+            if type(profile.favorites) ~= "table" or #profile.favorites > 250 then return nil end
+            local count = 0
+            for index in pairs(profile.favorites) do
+                if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #profile.favorites then return nil end
+                count = count + 1
+            end
+            if count ~= #profile.favorites then return nil end
+            validated.favorites = {}
+            for _, item in ipairs(profile.favorites) do
+                if type(item) ~= "table" or type(item.section) ~= "string" or type(item.label) ~= "string"
+                    or #item.section > 160 or #item.label > 160 then return nil end
+                table.insert(validated.favorites, {section = item.section, label = item.label})
+            end
+        end
         for key, range in pairs(ranges) do
             local value = profile.values[key]
             if not validNumber(value, range[1], range[2]) then return nil end
@@ -160,6 +185,23 @@ do
         extra.waypoints = profile.waypoints
         savedPosition = profile.savedPosition
         setLanguage(profile.language)
+        if profile.theme then setTheme(profile.theme) end
+        if profile.favorites then
+            for entry in pairs(favorites) do
+                favorites[entry] = nil
+                if entry.star then entry.star.Text = "☆" end
+            end
+            for _, item in ipairs(profile.favorites) do
+                for _, entry in ipairs(actionIndex) do
+                    if entry.star and entry.section == item.section and entry.label == item.label then
+                        favorites[entry] = true
+                        entry.star.Text = "★"
+                        break
+                    end
+                end
+            end
+            if refreshFavorites then refreshFavorites() end
+        end
         notify("Profile loaded: " .. name)
     end)
 

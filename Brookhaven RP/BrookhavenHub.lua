@@ -40,6 +40,7 @@ end
 local flags = {speed = false, jump = false, fly = false, noclip = false, infiniteJump = false, esp = false, bright = false, antiAfk = false, spectate = false, vehicle = false, nitro = false, localInvisible = false}
 local values = {speed = 32, jump = 75, fly = 50, vehicle = 80, nitro = 150}
 local savedPosition, lastTeleport, selectedPlayer, flyVelocity, flyHumanoid, activeVehicle
+local travelHistory = {points = {}, index = 0}
 local humanoidOriginals, collisionOriginals, vehicleOriginals, transparencyOriginals, doorOriginals = {}, {}, {}, {}, {}
 local lightOriginals
 local up, down = false, false
@@ -209,28 +210,39 @@ local function make(class, props, parent)
     instance.Parent = parent
     return instance
 end
-local panel = make("Frame", {Name = "Panel", Size = UDim2.new(0.9, 0, 0.85, 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = Color3.fromRGB(23, 26, 36), BorderSizePixel = 0}, gui)
-make("UISizeConstraint", {MaxSize = Vector2.new(480, 540)}, panel)
-make("UICorner", {CornerRadius = UDim.new(0, 10)}, panel)
-local header = make("TextLabel", {Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Color3.fromRGB(35, 42, 58), Text = "Brookhaven RP Hub", TextColor3 = Color3.new(1, 1, 1), TextSize = 18, Font = Enum.Font.GothamBold, Active = true}, panel)
-make("UICorner", {CornerRadius = UDim.new(0, 10)}, header)
-local close = make("TextButton", {Size = UDim2.new(0, 36, 0, 34), Position = UDim2.new(1, -38, 0, 3), BackgroundColor3 = Color3.fromRGB(130, 52, 58), Text = "X", TextColor3 = Color3.new(1, 1, 1), TextSize = 18}, header)
+local panel = make("Frame", {Name = "Panel", Size = UDim2.new(0.9, 0, 0.85, 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = Color3.fromRGB(17, 18, 28), BorderSizePixel = 0}, gui)
+make("UISizeConstraint", {MaxSize = Vector2.new(560, 600)}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 12)}, panel)
+make("UIStroke", {Color = Color3.fromRGB(83, 74, 121), Thickness = 1}, panel)
+local header = make("TextLabel", {Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Color3.fromRGB(28, 28, 43), Text = "", TextColor3 = Color3.new(1, 1, 1), TextSize = 18, Font = Enum.Font.GothamBold, Active = true}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 12)}, header)
+make("TextLabel", {Name = "BrandTitle", Size = UDim2.new(1, -170, 0, 25), Position = UDim2.new(0, 12, 0, 5), BackgroundTransparency = 1, Text = "BROOKHAVEN HUB", TextColor3 = Color3.fromRGB(247, 244, 255), TextSize = 16, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold}, header)
+make("TextLabel", {Name = "BrandSubtitle", Size = UDim2.new(1, -170, 0, 15), Position = UDim2.new(0, 12, 0, 29), BackgroundTransparency = 1, Text = "RP  •  CONTROL PANEL", TextColor3 = Color3.fromRGB(166, 154, 200), TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.Gotham}, header)
+local close = make("TextButton", {Size = UDim2.new(0, 36, 0, 34), Position = UDim2.new(1, -40, 0, 7), BackgroundColor3 = Color3.fromRGB(130, 52, 58), Text = "X", TextColor3 = Color3.new(1, 1, 1), TextSize = 18}, header)
 make("UICorner", {CornerRadius = UDim.new(0, 6)}, close)
 status = make("TextLabel", {Size = UDim2.new(1, -16, 0, 32), Position = UDim2.new(0, 8, 1, -36), BackgroundTransparency = 1, Text = "Ready", TextColor3 = Color3.fromRGB(170, 210, 255), TextSize = 13, TextWrapped = true, Font = Enum.Font.Gotham}, panel)
-local groupsBar = make("ScrollingFrame", {Name = "Groups", Size = UDim2.new(1, -16, 0, 34), Position = UDim2.new(0, 8, 0, 43), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.X}, panel)
+local groupsBar = make("ScrollingFrame", {Name = "Groups", Size = UDim2.new(1, -16, 0, 34), Position = UDim2.new(0, 8, 0, 53), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.X}, panel)
 local groupsLayout = make("UIListLayout", {Padding = UDim.new(0, 5), FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder}, groupsBar)
 connect(groupsLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function() groupsBar.CanvasSize = UDim2.new(0, groupsLayout.AbsoluteContentSize.X + 8, 0, 0) end)
-local tabs = make("ScrollingFrame", {Name = "Sections", Size = UDim2.new(1, -16, 0, 34), Position = UDim2.new(0, 8, 0, 78), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.X}, panel)
+local tabs = make("ScrollingFrame", {Name = "Sections", Size = UDim2.new(1, -16, 0, 34), Position = UDim2.new(0, 8, 0, 88), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.X}, panel)
 local tabLayout = make("UIListLayout", {Padding = UDim.new(0, 5), FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder}, tabs)
 connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function() tabs.CanvasSize = UDim2.new(0, tabLayout.AbsoluteContentSize.X + 8, 0, 0) end)
-local minimize = make("TextButton", {Size = UDim2.new(0, 36, 0, 34), Position = UDim2.new(1, -78, 0, 3), BackgroundColor3 = Color3.fromRGB(65, 78, 99), Text = "–", TextColor3 = Color3.new(1, 1, 1), TextSize = 20}, header)
+local minimize = make("TextButton", {Size = UDim2.new(0, 36, 0, 34), Position = UDim2.new(1, -80, 0, 7), BackgroundColor3 = Color3.fromRGB(65, 78, 99), Text = "–", TextColor3 = Color3.new(1, 1, 1), TextSize = 20}, header)
 make("UICorner", {CornerRadius = UDim.new(0, 6)}, minimize)
+local openSearch, openFavorites, refreshFavorites
+local searchShortcut = make("TextButton", {Name = "SearchShortcut", Size = UDim2.new(0, 34, 0, 34), Position = UDim2.new(1, -120, 0, 7), BackgroundColor3 = Color3.fromRGB(53, 48, 76), Text = "?", TextColor3 = Color3.new(1, 1, 1), TextSize = 20, Font = Enum.Font.GothamBold}, header)
+make("UICorner", {CornerRadius = UDim.new(0, 8)}, searchShortcut)
+local favoritesShortcut = make("TextButton", {Name = "FavoritesShortcut", Size = UDim2.new(0, 34, 0, 34), Position = UDim2.new(1, -160, 0, 7), BackgroundColor3 = Color3.fromRGB(53, 48, 76), Text = "★", TextColor3 = Color3.fromRGB(244, 210, 116), TextSize = 18, Font = Enum.Font.GothamBold}, header)
+make("UICorner", {CornerRadius = UDim.new(0, 8)}, favoritesShortcut)
+connect(searchShortcut.MouseButton1Click, function() if openSearch then openSearch() end end)
+connect(favoritesShortcut.MouseButton1Click, function() if openFavorites then openFavorites() end end)
+local favorites = {}
 local pages, tabButtons, scroll = {}, {}, nil
 local groups, pageGroups, activeGroup = {}, {}, nil
 local minimized, activePage = false, nil
 local function toggleMinimized()
     minimized = not minimized
-    panel.Size = minimized and UDim2.new(0.9, 0, 0, 40) or UDim2.new(0.9, 0, 0.85, 0)
+    panel.Size = minimized and UDim2.new(0.9, 0, 0, 48) or UDim2.new(0.9, 0, 0.85, 0)
     tabs.Visible = not minimized
     groupsBar.Visible = not minimized
     status.Visible = not minimized
@@ -265,18 +277,43 @@ end)
 local order, tabOrder = 0, 0
 local actionIndex, activeSection = {}, nil
 local categoryFor = {
-    ["Movement"] = "Motion", ["Movement +"] = "Motion",
+    ["Movement"] = "Motion", ["Movement +"] = "Motion", ["Character protection"] = "Motion",
     ["Travel"] = "Navigation", ["Waypoints"] = "Navigation", ["Places"] = "Navigation",
-    ["Brookhaven places"] = "Navigation", ["Quick movement"] = "Navigation",
-    ["Players"] = "People", ["Player tools"] = "People", ["Troll"] = "Pranks",
+    ["Brookhaven places"] = "Navigation", ["Quick movement"] = "Navigation", ["Travel history"] = "Navigation",
+    ["Players"] = "People", ["Player tools"] = "People", ["Troll"] = "Pranks", ["Favorites"] = "Saved",
     ["Houses"] = "Property", ["House tools"] = "Property", ["House actions"] = "Property",
     ["Vehicle"] = "Cars", ["Vehicle tools"] = "Cars", ["Vehicle configuration"] = "Cars", ["Brookhaven car"] = "Cars",
     ["Avatar and tools"] = "Character", ["Avatar visibility"] = "Character", ["Tools and music"] = "Character",
-    ["World"] = "Scene", ["Camera"] = "Scene", ["Lighting"] = "Scene", ["Visual effects"] = "Scene", ["Overlay"] = "Scene",
+    ["World"] = "Scene", ["Camera"] = "Scene", ["Lighting"] = "Scene", ["Visual effects"] = "Scene", ["Overlay"] = "Scene", ["Performance"] = "Scene",
     ["Command console (local)"] = "System", ["Settings"] = "System", ["Search"] = "System",
     ["Profiles"] = "System", ["Activity log"] = "System", ["Server info"] = "System", ["Rejoin"] = "System",
 }
-local categoryOrder = {Property = 1, Cars = 2, Pranks = 3, Motion = 4, Navigation = 5, People = 6, Character = 7, Scene = 8, System = 9}
+local categoryOrder = {Property = 1, Cars = 2, Pranks = 3, Saved = 4, Motion = 5, Navigation = 6, People = 7, Character = 8, Scene = 9, System = 10}
+local themeName = "violet"
+local themes = {
+    violet = {accent = Color3.fromRGB(112, 81, 184), toggle = Color3.fromRGB(91, 69, 155)},
+    blue = {accent = Color3.fromRGB(48, 114, 190), toggle = Color3.fromRGB(39, 89, 155)},
+    green = {accent = Color3.fromRGB(38, 145, 112), toggle = Color3.fromRGB(32, 111, 88)},
+}
+local toggleVisuals = {}
+local function refreshTheme()
+    local theme = themes[themeName]
+    for i, page in ipairs(pages) do
+        tabButtons[i].BackgroundColor3 = page == activePage and theme.accent or Color3.fromRGB(40, 39, 58)
+    end
+    for name, group in pairs(groups) do
+        group.button.BackgroundColor3 = name == activeGroup and theme.accent or Color3.fromRGB(40, 39, 58)
+    end
+    for key, control in pairs(toggleVisuals) do
+        control.BackgroundColor3 = flags[key] and theme.toggle or Color3.fromRGB(40, 39, 58)
+    end
+end
+local function setTheme(name)
+    if not themes[name] then return false end
+    themeName = name
+    refreshTheme()
+    return true
+end
 local function showPage(page, category)
     if activeGroup ~= category then
         if activeGroup then groups[activeGroup].scrollPosition = tabs.CanvasPosition end
@@ -286,12 +323,10 @@ local function showPage(page, category)
     for i, other in ipairs(pages) do
         other.Visible = other == page and not minimized
         tabButtons[i].Visible = pageGroups[i] == category
-        tabButtons[i].BackgroundColor3 = other == page and Color3.fromRGB(46, 118, 170) or Color3.fromRGB(46, 55, 73)
     end
-    for name, group in pairs(groups) do
-        group.button.BackgroundColor3 = name == category and Color3.fromRGB(46, 118, 170) or Color3.fromRGB(46, 55, 73)
-    end
+    refreshTheme()
     groups[category].lastPage = page
+    if category == "Saved" and refreshFavorites then refreshFavorites() end
 end
 local function section(text)
     order, tabOrder, activeSection = 0, tabOrder + 1, text
@@ -300,7 +335,7 @@ local function section(text)
     if not group then
         local count = 0
         for _ in pairs(groups) do count = count + 1 end
-        local groupButton = make("TextButton", {Name = "Group_" .. category, LayoutOrder = categoryOrder[category] or count + 1, Size = UDim2.new(0, 95, 0, 29), BackgroundColor3 = Color3.fromRGB(46, 55, 73), Text = category, TextColor3 = Color3.new(1, 1, 1), TextSize = 13, Font = Enum.Font.GothamBold}, groupsBar)
+        local groupButton = make("TextButton", {Name = "Group_" .. category, LayoutOrder = categoryOrder[category] or count + 1, Size = UDim2.new(0, 95, 0, 29), BackgroundColor3 = Color3.fromRGB(40, 39, 58), Text = category, TextColor3 = Color3.new(1, 1, 1), TextSize = 13, Font = Enum.Font.GothamBold}, groupsBar)
         make("UICorner", {CornerRadius = UDim.new(0, 5)}, groupButton)
         bindCaption(groupButton, "Text", category)
         group = {button = groupButton}
@@ -309,35 +344,54 @@ local function section(text)
             if group.lastPage then showPage(group.lastPage, category) end
         end)
     end
-    local page = make("ScrollingFrame", {Name = text .. "Page", Size = UDim2.new(1, -16, 1, -155), Position = UDim2.new(0, 8, 0, 115), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, CanvasSize = UDim2.new(0, 0, 0, 0), Visible = false}, panel)
+    local page = make("ScrollingFrame", {Name = text .. "Page", Size = UDim2.new(1, -16, 1, -165), Position = UDim2.new(0, 8, 0, 125), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, CanvasSize = UDim2.new(0, 0, 0, 0), Visible = false}, panel)
     local layout = make("UIListLayout", {Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder}, page)
     connect(layout:GetPropertyChangedSignal("AbsoluteContentSize"), function() page.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 8) end)
-    local tab = make("TextButton", {LayoutOrder = tabOrder, Size = UDim2.new(0, math.max(90, #text * 8 + 20), 0, 29), BackgroundColor3 = Color3.fromRGB(46, 55, 73), Text = text, TextColor3 = Color3.new(1, 1, 1), TextSize = 12, TextScaled = true, Font = Enum.Font.Gotham, Visible = category == activeGroup}, tabs)
+    local tab = make("TextButton", {LayoutOrder = tabOrder, Size = UDim2.new(0, math.max(90, #text * 8 + 20), 0, 29), BackgroundColor3 = Color3.fromRGB(40, 39, 58), Text = text, TextColor3 = Color3.new(1, 1, 1), TextSize = 12, TextScaled = true, Font = Enum.Font.Gotham, Visible = category == activeGroup}, tabs)
     make("UICorner", {CornerRadius = UDim.new(0, 5)}, tab)
+    make("UITextSizeConstraint", {MinTextSize = 10, MaxTextSize = 13}, tab)
     bindCaption(tab, "Text", text)
     table.insert(pages, page)
     table.insert(tabButtons, tab)
     table.insert(pageGroups, category)
     if not group.lastPage then group.lastPage = page end
     connect(tab.MouseButton1Click, function() showPage(page, category) end)
+    if text == "Search" then openSearch = function() if minimized then toggleMinimized() end; showPage(page, category) end end
+    if text == "Favorites" then openFavorites = function() if minimized then toggleMinimized() end; showPage(page, category) end end
     if not activePage then showPage(page, category) end
     scroll = page
 end
 local function button(label, callback, suffix)
     order = order + 1
-    local b = make("TextButton", {LayoutOrder = order, Size = UDim2.new(1, -6, 0, 38), BackgroundColor3 = Color3.fromRGB(46, 55, 73), Text = label, TextColor3 = Color3.new(1, 1, 1), TextSize = 14, TextWrapped = true, Font = Enum.Font.Gotham}, scroll)
-    make("UICorner", {CornerRadius = UDim.new(0, 5)}, b)
+    local pinnable = activeSection ~= "Favorites" and label ~= "Unload hub" and not label:find("Hold to fly", 1, true) and not label:find("Hold car flight", 1, true)
+    local row = make("Frame", {LayoutOrder = order, Size = UDim2.new(1, -6, 0, 44), BackgroundColor3 = Color3.fromRGB(40, 39, 58), BorderSizePixel = 0}, scroll)
+    make("UICorner", {CornerRadius = UDim.new(0, 8)}, row)
+    local b = make("TextButton", {Size = UDim2.new(1, pinnable and -40 or 0, 1, 0), BackgroundColor3 = Color3.fromRGB(40, 39, 58), Text = label, TextColor3 = Color3.new(1, 1, 1), TextSize = 14, TextWrapped = true, TextScaled = true, Font = Enum.Font.Gotham}, row)
+    make("UICorner", {CornerRadius = UDim.new(0, 8)}, b)
+    make("UITextSizeConstraint", {MinTextSize = 10, MaxTextSize = 14}, b)
     bindCaption(b, "Text", label, suffix)
-    table.insert(actionIndex, {label = label, section = activeSection, callback = callback, object = b})
+    local entry = {label = label, section = activeSection, callback = callback, object = b}
+    table.insert(actionIndex, entry)
+    if pinnable then
+        local star = make("TextButton", {Name = "FavoriteToggle", Size = UDim2.new(0, 32, 0, 32), Position = UDim2.new(1, -35, 0.5, -16), BackgroundTransparency = 1, Text = "☆", TextColor3 = Color3.fromRGB(240, 207, 123), TextSize = 20, Font = Enum.Font.Gotham}, row)
+        entry.star = star
+        connect(star.MouseButton1Click, function()
+            favorites[entry] = not favorites[entry] or nil
+            star.Text = favorites[entry] and "★" or "☆"
+            if refreshFavorites then refreshFavorites() end
+            notify(favorites[entry] and "Added to favorites" or "Removed from favorites")
+        end)
+    end
     connect(b.MouseButton1Click, function()
         local ok, err = pcall(callback)
         if not ok then notify("Error: " .. tostring(err)) end
+        if refreshFavorites then refreshFavorites() end
     end)
     return b
 end
 local function inputBox(placeholder, text)
     order = order + 1
-    local box = make("TextBox", {LayoutOrder = order, Size = UDim2.new(1, -6, 0, 32), BackgroundColor3 = Color3.fromRGB(36, 43, 58), Text = text or "", PlaceholderText = placeholder, TextColor3 = Color3.new(1, 1, 1), PlaceholderColor3 = Color3.fromRGB(170, 175, 185), TextSize = 14, ClearTextOnFocus = false, Font = Enum.Font.Gotham}, scroll)
+    local box = make("TextBox", {LayoutOrder = order, Size = UDim2.new(1, -6, 0, 32), BackgroundColor3 = Color3.fromRGB(32, 32, 47), Text = text or "", PlaceholderText = placeholder, TextColor3 = Color3.new(1, 1, 1), PlaceholderColor3 = Color3.fromRGB(170, 175, 185), TextSize = 14, ClearTextOnFocus = false, Font = Enum.Font.Gotham}, scroll)
     make("UICorner", {CornerRadius = UDim.new(0, 5)}, box)
     bindCaption(box, "PlaceholderText", placeholder)
     return box
@@ -354,11 +408,13 @@ local function toggle(label, key, change)
             if not ok then flags[key] = old; error(err) end
         end
         b.Text = localize(label) .. (flags[key] and ": ON" or ": OFF")
-        b.BackgroundColor3 = flags[key] and Color3.fromRGB(34, 112, 91) or Color3.fromRGB(46, 55, 73)
+        b.BackgroundColor3 = flags[key] and themes[themeName].toggle or Color3.fromRGB(40, 39, 58)
         notify(b.Text)
+        if refreshFavorites then refreshFavorites() end
     end
     b = button(label, function() set(not flags[key]) end, function() return flags[key] and ": ON" or ": OFF" end)
     setters[key] = set
+    toggleVisuals[key] = b
 end
 local function setNumber(box, key, min, max)
     local number = tonumber(box.Text)
@@ -389,6 +445,12 @@ local function teleport(destination)
     local origin = root.CFrame
     character:PivotTo(destination)
     lastTeleport = origin
+    local points = travelHistory.points
+    while #points > travelHistory.index do table.remove(points) end
+    if travelHistory.index == 0 or points[travelHistory.index] ~= origin then table.insert(points, origin) end
+    table.insert(points, destination)
+    while #points > 50 do table.remove(points, 1) end
+    travelHistory.index = #points
     notify("Teleported")
 end
 
@@ -541,10 +603,38 @@ translations = {
     ["Character"] = "Аватар",
     ["Scene"] = "Мир",
     ["System"] = "Меню",
+    ["Saved"] = "Избранное",
+    ["Favorites"] = "Избранное",
+    ["Added to favorites"] = "Добавлено в избранное",
+    ["Removed from favorites"] = "Удалено из избранного",
+    ["Clear favorites"] = "Очистить избранное",
+    ["Tap ☆ on an action to pin it here"] = "Нажмите ☆ у нужной функции, чтобы закрепить её здесь",
     ["Movement"] = "Движение",
     ["Movement +"] = "Движение +",
+    ["Character protection"] = "Защита персонажа",
+    ["Anti-fling speed limit (50-500)"] = "Ограничение скорости (50-500)",
+    ["Prevent sitting locally"] = "Запретить посадку локально",
+    ["Prevent ragdoll locally"] = "Защитить от падения локально",
+    ["Set anti-fling limit"] = "Установить предел антифлинга",
+    ["Limit excessive character velocity"] = "Ограничить резкие толчки",
+    ["Restore character protections"] = "Отключить защиту персонажа",
+    ["Anti-fling limit set"] = "Предел антифлинга установлен",
+    ["Character protections restored"] = "Защита персонажа отключена",
     ["Travel"] = "Перемещение",
     ["Waypoints"] = "Точки",
+    ["Travel history"] = "История перемещений",
+    ["Previous travel position"] = "Предыдущее перемещение",
+    ["Next travel position"] = "Следующее перемещение",
+    ["Show travel history position"] = "Показать позицию в истории",
+    ["Clear travel history"] = "Очистить историю перемещений",
+    ["No earlier position"] = "Нет предыдущей позиции",
+    ["No later position"] = "Нет следующей позиции",
+    ["Travel history cleared"] = "История перемещений очищена",
+    ["Performance"] = "Производительность",
+    ["Hide local particles"] = "Скрыть частицы локально",
+    ["Hide local decals"] = "Скрыть декали локально",
+    ["Restore performance settings"] = "Вернуть настройки графики",
+    ["Performance settings restored"] = "Настройки графики восстановлены",
     ["Quick movement"] = "Быстрое перемещение",
     ["Distance in studs (1-100)"] = "Дистанция (1-100)",
     ["Move forward by distance"] = "Переместиться вперёд",
@@ -615,6 +705,13 @@ translations = {
     ["Vehicle"] = "Транспорт",
     ["Vehicle tools"] = "Транспорт +",
     ["Vehicle configuration"] = "Настройки машины",
+    ["Car flight speed (1-150)"] = "Скорость полёта машины (1-150)",
+    ["Set car flight speed"] = "Установить скорость полёта машины",
+    ["Fly current car"] = "Полёт машины",
+    ["Hold car flight UP"] = "Полёт машины: удерживать ВВЕРХ",
+    ["Hold car flight DOWN"] = "Полёт машины: удерживать ВНИЗ",
+    ["Car flight speed set"] = "Скорость полёта машины установлена",
+    ["Car flight stopped: leave seat"] = "Полёт машины остановлен: вы вышли",
     ["Brookhaven car"] = "Машина Brookhaven",
     ["Brookhaven speed (1-300)"] = "Скорость Brookhaven (1-300)",
     ["Brookhaven turbo (0-300)"] = "Турбо Brookhaven (0-300)",
@@ -670,6 +767,9 @@ translations = {
     ["Lighting"] = "Освещение",
     ["Command console (local)"] = "Команды",
     ["Settings"] = "Настройки",
+    ["Accent: violet"] = "Тема: фиолетовая",
+    ["Accent: blue"] = "Тема: синяя",
+    ["Accent: green"] = "Тема: зелёная",
     ["Activity log"] = "Журнал",
     ["Clear activity log"] = "Очистить журнал",
     ["Profiles"] = "Профили",
@@ -845,15 +945,20 @@ button("Set jump power", function() if setNumber(jumpBox, "jump", 1, 300) then s
 toggle("Enforce jump", "jump", function(enabled) if not enabled then restoreMovement("jump") end end)
 local flyBox = inputBox("Fly speed (1-200)", "50")
 button("Set fly speed", function() setNumber(flyBox, "fly", 1, 200) end)
-toggle("Fly (Space / Ctrl)", "fly", function(enabled) if not enabled then stopFly() end end)
+toggle("Fly (Space / Ctrl)", "fly", function(enabled) if enabled and flags.carFly and setters.carFly then setters.carFly(false) end; if not enabled then stopFly() end end)
 local flyUp = button("Hold to fly UP", function() end)
 local flyDown = button("Hold to fly DOWN", function() end)
-connect(flyUp.InputBegan, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then up = true end end)
-connect(flyUp.InputEnded, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then up = false end end)
-connect(flyDown.InputBegan, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then down = true end end)
-connect(flyDown.InputEnded, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then down = false end end)
+local flyUpInput, flyDownInput
+connect(flyUp.InputBegan, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then up = true; flyUpInput = input end end)
+connect(flyUp.InputEnded, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then up = false; flyUpInput = nil end end)
+connect(flyDown.InputBegan, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then down = true; flyDownInput = input end end)
+connect(flyDown.InputEnded, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then down = false; flyDownInput = nil end end)
 toggle("Noclip", "noclip", function(enabled) if not enabled then restoreCollisions() end end)
 toggle("Infinite jump", "infiniteJump")
+connect(UserInputService.InputEnded, function(input)
+    if input == flyUpInput then up = false; flyUpInput = nil end
+    if input == flyDownInput then down = false; flyDownInput = nil end
+end)
 
 
 -- Module: 15_movement_extra.lua
@@ -991,6 +1096,95 @@ do
             setters.noAutoRotate(false)
         end
     end)
+end
+
+
+-- Module: 16_character_safety.lua
+section("Character protection")
+
+do
+    local sitHumanoid, sitOriginal
+    local ragdollHumanoid, fallingOriginal, ragdollOriginal
+    local velocityLimit = 150
+    local velocityBox = inputBox("Anti-fling speed limit (50-500)", "150")
+
+    local function restoreSit()
+        if sitHumanoid and sitOriginal ~= nil then
+            pcall(function() sitHumanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, sitOriginal) end)
+        end
+        sitHumanoid, sitOriginal = nil, nil
+    end
+
+    local function restoreRagdoll()
+        if ragdollHumanoid then
+            pcall(function()
+                if fallingOriginal ~= nil then ragdollHumanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, fallingOriginal) end
+                if ragdollOriginal ~= nil then ragdollHumanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, ragdollOriginal) end
+            end)
+        end
+        ragdollHumanoid, fallingOriginal, ragdollOriginal = nil, nil, nil
+    end
+
+    toggle("Prevent sitting locally", "antiSit", function(enabled)
+        if not enabled then restoreSit() end
+    end)
+
+    toggle("Prevent ragdoll locally", "antiRagdoll", function(enabled)
+        if not enabled then restoreRagdoll() end
+    end)
+
+    button("Set anti-fling limit", function()
+        local number = extra.number(velocityBox, 50, 500)
+        if number then velocityLimit = number; notify("Anti-fling limit set") end
+    end)
+
+    toggle("Limit excessive character velocity", "antiFling", function() end)
+
+    button("Restore character protections", function()
+        if flags.antiSit then setters.antiSit(false) end
+        if flags.antiRagdoll then setters.antiRagdoll(false) end
+        if flags.antiFling then setters.antiFling(false) end
+        notify("Character protections restored")
+    end)
+
+    connect(RunService.Heartbeat, function()
+        local _, humanoid, root = characterParts()
+        if flags.antiSit and humanoid ~= sitHumanoid then
+            restoreSit()
+            if humanoid then
+                local ok, original = pcall(function() return humanoid:GetStateEnabled(Enum.HumanoidStateType.Seated) end)
+                if ok then
+                    sitHumanoid, sitOriginal = humanoid, original
+                    humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+                    humanoid.Sit = false
+                end
+            end
+        end
+        if flags.antiRagdoll and humanoid ~= ragdollHumanoid then
+            restoreRagdoll()
+            if humanoid then
+                local ok, falling, ragdoll = pcall(function()
+                    return humanoid:GetStateEnabled(Enum.HumanoidStateType.FallingDown), humanoid:GetStateEnabled(Enum.HumanoidStateType.Ragdoll)
+                end)
+                if ok then
+                    ragdollHumanoid, fallingOriginal, ragdollOriginal = humanoid, falling, ragdoll
+                    humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+                    humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+                end
+            end
+        end
+        if flags.antiFling and root and root.AssemblyLinearVelocity.Magnitude > velocityLimit then
+            root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+            root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+        end
+    end)
+
+    connect(player.CharacterAdded, function()
+        restoreSit()
+        restoreRagdoll()
+    end)
+    table.insert(extensionCleanups, restoreSit)
+    table.insert(extensionCleanups, restoreRagdoll)
 end
 
 
@@ -1247,6 +1441,36 @@ do
         end
         local point = lastTeleport.Position
         extra.copy(string.format("%.1f, %.1f, %.1f", point.X, point.Y, point.Z))
+    end)
+end
+
+
+-- Module: 28_travel_history.lua
+section("Travel history")
+
+do
+    local function step(direction)
+        local index = travelHistory.index + direction
+        local destination = travelHistory.points[index]
+        if not destination then notify(direction < 0 and "No earlier position" or "No later position"); return end
+        local character, _, root = characterParts()
+        if not character or not root then notify("Character is not ready"); return end
+        local origin = root.CFrame
+        character:PivotTo(destination)
+        lastTeleport = origin
+        travelHistory.index = index
+        notify("Travel history: " .. index .. "/" .. #travelHistory.points)
+    end
+
+    button("Previous travel position", function() step(-1) end)
+    button("Next travel position", function() step(1) end)
+    button("Show travel history position", function()
+        notify("Travel history: " .. travelHistory.index .. "/" .. #travelHistory.points)
+    end)
+    button("Clear travel history", function()
+        table.clear(travelHistory.points)
+        travelHistory.index = 0
+        notify("Travel history cleared")
     end)
 end
 
@@ -1820,7 +2044,7 @@ button("Set vehicle speed", function() if setNumber(vehicleBox, "vehicle", 1, 30
 toggle("Vehicle MaxSpeed", "vehicle", function(enabled) if not enabled then restoreVehicles() end end)
 local nitroBox = inputBox("Nitro speed cap (1-300)", "150")
 button("Set nitro speed cap", function() setNumber(nitroBox, "nitro", 1, 300) end)
-toggle("Nitro while accelerating", "nitro")
+toggle("Nitro while accelerating", "nitro", function(enabled) if enabled and flags.carFly and setters.carFly then setters.carFly(false) end end)
 
 
 -- Module: 55_vehicle_extra.lua
@@ -2095,6 +2319,77 @@ do
             table.insert(entries, item.object.Name .. ": " .. tostring(item.object.Value))
         end
         notify(#entries > 0 and table.concat(entries, " | ") or "No supported speed or turbo values found")
+    end)
+end
+
+
+-- Module: 58_vehicle_fly.lua
+-- Client-side vehicle flight. Network ownership and the game's controls may limit it.
+do
+    local flySpeed = 60
+    local flySpeedBox = inputBox("Car flight speed (1-150)", "60")
+    local flyUp, flyDown, upInput, downInput = false, false, nil, nil
+
+    button("Set car flight speed", function()
+        local number = extra.number(flySpeedBox, 1, 150)
+        if number then flySpeed = number; notify("Car flight speed set") end
+    end)
+
+    toggle("Fly current car", "carFly", function(enabled)
+        if enabled then
+            if not extra.seat() then error("Sit in a VehicleSeat first") end
+            if flags.nitro then setters.nitro(false) end
+            if flags.fly then setters.fly(false) end
+        else
+            flyUp, flyDown, upInput, downInput = false, false, nil, nil
+        end
+    end)
+
+    local upButton = button("Hold car flight UP", function() end)
+    local downButton = button("Hold car flight DOWN", function() end)
+    connect(upButton.InputBegan, function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then flyUp = true; upInput = input end
+    end)
+    connect(upButton.InputEnded, function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then flyUp = false; upInput = nil end
+    end)
+    connect(downButton.InputBegan, function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then flyDown = true; downInput = input end
+    end)
+    connect(downButton.InputEnded, function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then flyDown = false; downInput = nil end
+    end)
+    connect(UserInputService.InputBegan, function(input, processed)
+        if processed or UserInputService:GetFocusedTextBox() then return end
+        if input.KeyCode == Enum.KeyCode.Space then flyUp = true end
+        if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.RightControl then flyDown = true end
+    end)
+    connect(UserInputService.InputEnded, function(input)
+        if input == upInput then flyUp = false; upInput = nil end
+        if input == downInput then flyDown = false; downInput = nil end
+        if input.KeyCode == Enum.KeyCode.Space then flyUp = false end
+        if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.RightControl then flyDown = false end
+    end)
+
+    connect(RunService.Heartbeat, function()
+        if not flags.carFly then return end
+        local _, humanoid = characterParts()
+        local seat = humanoid and humanoid.SeatPart
+        if not seat or not seat:IsA("VehicleSeat") then
+            setters.carFly(false)
+            notify("Car flight stopped: leave seat")
+            return
+        end
+        local camera = Workspace.CurrentCamera
+        local look = camera and camera.CFrame.LookVector or seat.CFrame.LookVector
+        local flat = Vector3.new(look.X, 0, look.Z)
+        if flat.Magnitude < 0.01 then flat = Vector3.new(0, 0, -1) end
+        flat = flat.Unit
+        local right = Vector3.new(-flat.Z, 0, flat.X)
+        local direction = flat * seat.ThrottleFloat + right * seat.SteerFloat
+            + Vector3.new(0, (flyUp and 1 or 0) - (flyDown and 1 or 0), 0)
+        if direction.Magnitude > 1 then direction = direction.Unit end
+        seat.AssemblyLinearVelocity = direction * flySpeed
     end)
 end
 
@@ -2482,6 +2777,55 @@ do
     end)
 
     connect(player.CharacterAdded, function() extra.restore("cameraOffset") end)
+end
+
+
+-- Module: 77_performance.lua
+section("Performance")
+
+do
+    local watchers = {}
+
+    local function setGroup(group, predicate, property, replacement, enabled)
+        if watchers[group] then watchers[group]:Disconnect(); watchers[group] = nil end
+        if not enabled then
+            extra.restore(group)
+            return
+        end
+        local function apply(object)
+            if predicate(object) then extra.set(group, object, property, replacement) end
+        end
+        local ok, watcher = pcall(function() return Workspace.DescendantAdded:Connect(apply) end)
+        if not ok then error("Could not monitor world effects") end
+        watchers[group] = watcher
+        for _, object in ipairs(Workspace:GetDescendants()) do apply(object) end
+    end
+
+    toggle("Hide local particles", "hideParticles", function(enabled)
+        setGroup("performanceParticles", function(object)
+            return object:IsA("ParticleEmitter") or object:IsA("Trail") or object:IsA("Beam")
+                or object:IsA("Smoke") or object:IsA("Fire") or object:IsA("Sparkles")
+        end, "Enabled", false, enabled)
+    end)
+
+    toggle("Hide local decals", "hideDecals", function(enabled)
+        setGroup("performanceDecals", function(object)
+            return object:IsA("Decal") or object:IsA("Texture")
+        end, "Transparency", 1, enabled)
+    end)
+
+    button("Restore performance settings", function()
+        if flags.hideParticles then setters.hideParticles(false) end
+        if flags.hideDecals then setters.hideDecals(false) end
+        notify("Performance settings restored")
+    end)
+
+    table.insert(extensionCleanups, function()
+        for _, watcher in pairs(watchers) do watcher:Disconnect() end
+        table.clear(watchers)
+        extra.restore("performanceParticles")
+        extra.restore("performanceDecals")
+    end)
 end
 
 
@@ -3010,6 +3354,10 @@ do
         notify("English selected")
     end)
 
+    button("Accent: violet", function() setTheme("violet"); notify("Violet accent selected") end)
+    button("Accent: blue", function() setTheme("blue"); notify("Blue accent selected") end)
+    button("Accent: green", function() setTheme("green"); notify("Green accent selected") end)
+
     button("Disable all active toggles", function()
         -- Fullbright must be disabled before individual lighting overrides.
         if flags.bright then setters.bright(false) end
@@ -3029,6 +3377,8 @@ do
         if flags.noShadows then setters.noShadows(false) end
         if flags.noAutoRotate then setters.noAutoRotate(false) end
         if flags.vehicleConfig then setters.vehicleConfig(false) end
+        if flags.hideParticles then setters.hideParticles(false) end
+        if flags.hideDecals then setters.hideDecals(false) end
         for _, key in ipairs({"hideHead", "hideArms", "hideLegs", "hideTorso", "hideAccessories"}) do
             if flags[key] then setters[key](false) end
         end
@@ -3040,6 +3390,69 @@ do
         table.clear(extra.waypoints)
         savedPosition = nil
         notify("Session waypoints cleared")
+    end)
+end
+
+
+-- Module: 85_favorites.lua
+section("Favorites")
+
+do
+    local page = scroll
+    local rows, rowConnections = {}, {}
+    local hint = make("TextLabel", {
+        Name = "FavoritesHint", LayoutOrder = 2, Size = UDim2.new(1, -6, 0, 42),
+        BackgroundTransparency = 1, Text = "Tap ☆ on an action to pin it here",
+        TextColor3 = Color3.fromRGB(174, 164, 198), TextSize = 13,
+        TextWrapped = true, Font = Enum.Font.Gotham,
+    }, page)
+
+    bindCaption(hint, "Text", "Tap ☆ on an action to pin it here")
+
+    local function clearRows()
+        disconnectAll(rowConnections)
+        for _, row in ipairs(rows) do row:Destroy() end
+        table.clear(rows)
+    end
+
+    refreshFavorites = function()
+        clearRows()
+        local count = 0
+        for _, entry in ipairs(actionIndex) do
+            if favorites[entry] then
+                count = count + 1
+                local result = make("TextButton", {
+                    Name = "FavoriteAction", LayoutOrder = 100 + count,
+                    Size = UDim2.new(1, -6, 0, 42), BackgroundColor3 = Color3.fromRGB(56, 48, 78),
+                    Text = localize(entry.section) .. " / " .. entry.object.Text,
+                    TextColor3 = Color3.fromRGB(250, 246, 255), TextSize = 13,
+                    TextWrapped = true, Font = Enum.Font.Gotham,
+                }, page)
+                make("UICorner", {CornerRadius = UDim.new(0, 7)}, result)
+                table.insert(rows, result)
+                local chosen = entry
+                connect(result.MouseButton1Click, function()
+                    local ok, err = pcall(chosen.callback)
+                    if not ok then notify("Error: " .. tostring(err)) end
+                    if alive and refreshFavorites then refreshFavorites() end
+                end, rowConnections)
+            end
+        end
+        hint.Visible = count == 0
+    end
+
+    button("Clear favorites", function()
+        for entry in pairs(favorites) do
+            if entry.star then entry.star.Text = "☆" end
+            favorites[entry] = nil
+        end
+        refreshFavorites()
+        notify("Favorites cleared")
+    end)
+
+    table.insert(extensionCleanups, function()
+        refreshFavorites = nil
+        clearRows()
     end)
 end
 
@@ -3207,7 +3620,13 @@ do
     end
 
     local function collectProfile()
-        local result = {values = {}, waypoints = {}, language = language}
+        local result = {values = {}, waypoints = {}, language = language, theme = themeName, favorites = {}}
+        for _, entry in ipairs(actionIndex) do
+            if favorites[entry] then
+                table.insert(result.favorites, {section = entry.section, label = entry.label})
+                if #result.favorites > 250 then return nil end
+            end
+        end
         for key, range in pairs(ranges) do
             if not validNumber(values[key], range[1], range[2]) then return nil end
             result.values[key] = values[key]
@@ -3231,6 +3650,25 @@ do
         if type(profile) ~= "table" or type(profile.values) ~= "table" or type(profile.waypoints) ~= "table" then return nil end
         if profile.language ~= "en" and profile.language ~= "ru" then return nil end
         local validated = {values = {}, waypoints = {}, language = profile.language}
+        if profile.theme ~= nil then
+            if type(profile.theme) ~= "string" or not themes[profile.theme] then return nil end
+            validated.theme = profile.theme
+        end
+        if profile.favorites ~= nil then
+            if type(profile.favorites) ~= "table" or #profile.favorites > 250 then return nil end
+            local count = 0
+            for index in pairs(profile.favorites) do
+                if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #profile.favorites then return nil end
+                count = count + 1
+            end
+            if count ~= #profile.favorites then return nil end
+            validated.favorites = {}
+            for _, item in ipairs(profile.favorites) do
+                if type(item) ~= "table" or type(item.section) ~= "string" or type(item.label) ~= "string"
+                    or #item.section > 160 or #item.label > 160 then return nil end
+                table.insert(validated.favorites, {section = item.section, label = item.label})
+            end
+        end
         for key, range in pairs(ranges) do
             local value = profile.values[key]
             if not validNumber(value, range[1], range[2]) then return nil end
@@ -3282,6 +3720,23 @@ do
         extra.waypoints = profile.waypoints
         savedPosition = profile.savedPosition
         setLanguage(profile.language)
+        if profile.theme then setTheme(profile.theme) end
+        if profile.favorites then
+            for entry in pairs(favorites) do
+                favorites[entry] = nil
+                if entry.star then entry.star.Text = "☆" end
+            end
+            for _, item in ipairs(profile.favorites) do
+                for _, entry in ipairs(actionIndex) do
+                    if entry.star and entry.section == item.section and entry.label == item.label then
+                        favorites[entry] = true
+                        entry.star.Text = "★"
+                        break
+                    end
+                end
+            end
+            if refreshFavorites then refreshFavorites() end
+        end
         notify("Profile loaded: " .. name)
     end)
 

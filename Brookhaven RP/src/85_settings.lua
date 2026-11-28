@@ -11,6 +11,10 @@ do
         notify("English selected")
     end)
 
+    button("Accent: violet", function() setTheme("violet"); notify("Violet accent selected") end)
+    button("Accent: blue", function() setTheme("blue"); notify("Blue accent selected") end)
+    button("Accent: green", function() setTheme("green"); notify("Green accent selected") end)
+
     button("Disable all active toggles", function()
         -- Fullbright must be disabled before individual lighting overrides.
         if flags.bright then setters.bright(false) end
@@ -30,6 +34,8 @@ do
         if flags.noShadows then setters.noShadows(false) end
         if flags.noAutoRotate then setters.noAutoRotate(false) end
         if flags.vehicleConfig then setters.vehicleConfig(false) end
+        if flags.hideParticles then setters.hideParticles(false) end
+        if flags.hideDecals then setters.hideDecals(false) end
         for _, key in ipairs({"hideHead", "hideArms", "hideLegs", "hideTorso", "hideAccessories"}) do
             if flags[key] then setters[key](false) end
         end

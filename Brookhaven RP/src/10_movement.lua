@@ -7,12 +7,17 @@ button("Set jump power", function() if setNumber(jumpBox, "jump", 1, 300) then s
 toggle("Enforce jump", "jump", function(enabled) if not enabled then restoreMovement("jump") end end)
 local flyBox = inputBox("Fly speed (1-200)", "50")
 button("Set fly speed", function() setNumber(flyBox, "fly", 1, 200) end)
-toggle("Fly (Space / Ctrl)", "fly", function(enabled) if not enabled then stopFly() end end)
+toggle("Fly (Space / Ctrl)", "fly", function(enabled) if enabled and flags.carFly and setters.carFly then setters.carFly(false) end; if not enabled then stopFly() end end)
 local flyUp = button("Hold to fly UP", function() end)
 local flyDown = button("Hold to fly DOWN", function() end)
-connect(flyUp.InputBegan, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then up = true end end)
-connect(flyUp.InputEnded, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then up = false end end)
-connect(flyDown.InputBegan, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then down = true end end)
-connect(flyDown.InputEnded, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then down = false end end)
+local flyUpInput, flyDownInput
+connect(flyUp.InputBegan, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then up = true; flyUpInput = input end end)
+connect(flyUp.InputEnded, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then up = false; flyUpInput = nil end end)
+connect(flyDown.InputBegan, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then down = true; flyDownInput = input end end)
+connect(flyDown.InputEnded, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then down = false; flyDownInput = nil end end)
 toggle("Noclip", "noclip", function(enabled) if not enabled then restoreCollisions() end end)
 toggle("Infinite jump", "infiniteJump")
+connect(UserInputService.InputEnded, function(input)
+    if input == flyUpInput then up = false; flyUpInput = nil end
+    if input == flyDownInput then down = false; flyDownInput = nil end
+end)

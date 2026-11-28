@@ -4,4 +4,4 @@ button("Set vehicle speed", function() if setNumber(vehicleBox, "vehicle", 1, 30
 toggle("Vehicle MaxSpeed", "vehicle", function(enabled) if not enabled then restoreVehicles() end end)
 local nitroBox = inputBox("Nitro speed cap (1-300)", "150")
 button("Set nitro speed cap", function() setNumber(nitroBox, "nitro", 1, 300) end)
-toggle("Nitro while accelerating", "nitro")
+toggle("Nitro while accelerating", "nitro", function(enabled) if enabled and flags.carFly and setters.carFly then setters.carFly(false) end end)
