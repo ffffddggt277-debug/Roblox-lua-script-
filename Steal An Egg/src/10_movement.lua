@@ -1,0 +1,23 @@
+section("Movement")
+local speedBox = inputBox("Walk speed (1-300)", "32")
+button("Set walk speed", function() if setNumber(speedBox, "speed", 1, 300) then setters.speed(true) end end)
+toggle("Enforce speed", "speed", function(enabled) if not enabled then restoreMovement("speed") end end)
+local jumpBox = inputBox("Jump power (1-300)", "75")
+button("Set jump power", function() if setNumber(jumpBox, "jump", 1, 300) then setters.jump(true) end end)
+toggle("Enforce jump", "jump", function(enabled) if not enabled then restoreMovement("jump") end end)
+local flyBox = inputBox("Fly speed (1-200)", "50")
+button("Set fly speed", function() setNumber(flyBox, "fly", 1, 200) end)
+toggle("Fly (Space / Ctrl)", "fly", function(enabled) if not enabled then stopFly() end end)
+local flyUp = button("Hold to fly UP", function() end)
+local flyDown = button("Hold to fly DOWN", function() end)
+local flyUpInput, flyDownInput
+connect(flyUp.InputBegan, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then up = true; flyUpInput = input end end)
+connect(flyUp.InputEnded, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then up = false; flyUpInput = nil end end)
+connect(flyDown.InputBegan, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then down = true; flyDownInput = input end end)
+connect(flyDown.InputEnded, function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then down = false; flyDownInput = nil end end)
+toggle("Noclip", "noclip", function(enabled) if not enabled then restoreCollisions() end end)
+toggle("Infinite jump", "infiniteJump")
+connect(UserInputService.InputEnded, function(input)
+    if input == flyUpInput then up = false; flyUpInput = nil end
+    if input == flyDownInput then down = false; flyDownInput = nil end
+end)
